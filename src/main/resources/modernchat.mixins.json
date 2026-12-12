@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "dev.rtmkrptn.modernchat.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "ChatComponentAccessor",
+    "ChatComponentMixin",
+    "ChatComponentThemeMixin",
+    "ChatOptionsScreenMixin",
+    "ChatLineConsumerMixin",
+    "ChatScreenMixin",
+    "ChatTextClipMixin",
+    "EditBoxMixin",
+    "GuiMessageLineMixin",
+    "GuiMessageMixin",
+    "KeyboardHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

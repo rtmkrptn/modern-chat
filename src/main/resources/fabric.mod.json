@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "modernchat",
+  "version": "${version}",
+  "name": "Modern Chat",
+  "description": "Client-side chat extras: inline images and GIFs, emoji shortcodes, a clipboard history manager and coordinate sharing. Works on vanilla servers; players without the mod see plain links.",
+  "authors": ["rtmkrptn"],
+  "license": "LGPL-3.0-only",
+  "icon": "assets/modernchat/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.rtmkrptn.modernchat.ModernChatClient"]
+  },
+  "accessWidener": "modernchat.accesswidener",
+  "mixins": [
+    { "config": "modernchat.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_range}",
+    "java": ">=25"
+  }
+}

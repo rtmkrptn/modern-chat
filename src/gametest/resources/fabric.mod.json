@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "modernchat-gametest",
+  "version": "1.0.0",
+  "name": "Modern Chat in-game tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": [
+      "dev.rtmkrptn.modernchat.gametest.ModernChatClientGameTest",
+      "dev.rtmkrptn.modernchat.gametest.ModrinthShots"
+    ]
+  },
+  "depends": {
+    "modernchat": "*",
+    "fabric-client-gametest-api-v1": "*"
+  }
+}

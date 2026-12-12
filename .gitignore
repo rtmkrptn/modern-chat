@@ -1,0 +1,15 @@
+.gradle/
+build/
+release/
+run/
+out/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Made by tools/emoji.sh from Twemoji and Unicode's emoji-test.txt
+src/main/resources/assets/modernchat/textures/
+src/main/resources/assets/modernchat/font/
+src/main/resources/assets/modernchat/emoji_data.tsv
+src/main/resources/assets/minecraft/

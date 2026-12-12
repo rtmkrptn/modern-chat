@@ -1,0 +1,221 @@
+plugins {
+    // 26.x toolchain: the non-remapping Loom. The game is unobfuscated, so there is
+    // no remap step and no `mappings` dependency anywhere in this file.
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// One jar per Minecraft minor version: `./gradlew -Pmc=26.2 build` (default: minecraft_version in
+// gradle.properties). versions/<mc>.properties pins that game's Fabric API and the versions it runs on.
+def mc = providers.gradleProperty("mc").getOrElse(project.minecraft_version)
+def pins = new Properties()
+file("versions/${mc}.properties").withInputStream { pins.load(it) }
+// -Pgame=26.1.2 -Pfabric_api=0.155.4+26.1.2 builds and tests that group's code against one of its
+// patch releases instead (the jar still goes out built against the version pinned in the file).
+ext.mcVersion = providers.gradleProperty("game").getOrElse(pins.getProperty("minecraft_version"))
+ext.fabricApiVersion = providers.gradleProperty("fabric_api").getOrElse(pins.getProperty("fabric_api_version"))
+ext.mcRange = pins.getProperty("minecraft_range")
+// Code that differs between game versions sits in //#if blocks (most of it behind compat/Mc.java):
+// see PreprocessSources at the end of this file.
+
+version = "${project.mod_version}+${mc}"
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+loom {
+    accessWidenerPath = file("src/main/resources/modernchat.accesswidener")
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${mcVersion}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${fabricApiVersion}"
+}
+
+// The emoji textures are not in the repository: tools/emoji.sh makes them.
+def emojiSheet = file("src/main/resources/assets/modernchat/textures/font/emoji.png")
+tasks.named("processResources") {
+    doFirst {
+        if (!emojiSheet.exists()) throw new GradleException("Emoji files are missing. Run tools/emoji.sh once, then build again.")
+    }
+}
+
+processResources {
+    def props = [
+        version          : project.version,
+        minecraft_range  : mcRange,
+        loader_version   : project.loader_version
+    ]
+    inputs.properties props
+    filesMatching("fabric.mod.json") {
+        expand props
+    }
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+    it.options.encoding = 'UTF-8'
+}
+
+jar {
+    def projectName = project.name
+    inputs.property "projectName", projectName
+    // LGPL-3.0-only: the licence itself and the GPL-3.0 it builds on.
+    from(["COPYING.LESSER", "COPYING"]) {
+        rename { "${it}_$projectName" }
+    }
+}
+
+// Automated in-game checks: `./gradlew runClientGameTest` boots a real client, creates a
+// world and drives chat. Lives in its own source set and is never part of the mod jar.
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "modernchat-gametest"
+        enableGameTests = false
+        enableClientGameTests = true
+        eula = true
+    }
+}
+
+// The checked-in sources are written for the default game version. For any other version they are
+// copied through the //#if blocks first, and that copy is what gets compiled.
+if (mc != project.minecraft_version) {
+    ["main", "gametest"].each { name ->
+        def preprocess = tasks.register("preprocess${name.capitalize()}Java", PreprocessSources) {
+            sources.from("src/${name}/java")
+            gameVersion.set(mc)
+            target.set(layout.buildDirectory.dir("preprocessed/${mc}/${name}"))
+        }
+        sourceSets.getByName(name).java.srcDirs = [preprocess.flatMap { it.target }]
+    }
+}
+
+// Staged Modrinth screenshots (ModrinthShots): MODERNCHAT_SHOTS=1 ./gradlew runClientGameTest
+if (System.getenv("MODERNCHAT_SHOTS") != null) {
+    loom.runs.matching { it.name == "clientGameTest" }.configureEach {
+        programArgs "--username", "Nyx"
+    }
+}
+
+// Version blocks in Java sources. Most differences between game versions are behind
+// dev.rtmkrptn.modernchat.compat.Mc; the rest (an override whose signature changed, a mixin target
+// descriptor) are blocks in place:
+//
+//     //#if MC>=26.4
+//     //$$ protected void extractContents(GuiGraphicsExtractor g) {
+//     //#else
+//     protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+//     //#endif
+//
+// The checked-in sources are written for the default game version (minecraft_version in
+// gradle.properties): the branch for it is live code and the other branches are commented out with
+// "//$$ ". Building for another version copies the sources through this task, which comments and
+// uncomments the branches for that version. Conditions: MC with ==, !=, >=, <=, > or <, joined by
+// && or ||; #elseif and nesting work too.
+abstract class PreprocessSources extends DefaultTask {
+    @InputFiles @SkipWhenEmpty @PathSensitive(PathSensitivity.RELATIVE)
+    abstract ConfigurableFileCollection getSources()
+
+    @Input
+    abstract Property<String> getGameVersion()
+
+    @OutputDirectory
+    abstract DirectoryProperty getTarget()
+
+    @TaskAction
+    void run() {
+        def out = target.get().asFile
+        out.deleteDir()
+        sources.asFileTree.visit { details ->
+            if (details.directory) return
+            def dest = new File(out, details.relativePath.pathString)
+            dest.parentFile.mkdirs()
+            if (details.name.endsWith(".java")) {
+                dest.text = process(details.file.text, gameVersion.get(), details.relativePath.pathString)
+            } else {
+                details.copyTo(dest)
+            }
+        }
+    }
+
+    static String process(String text, String mc, String where) {
+        // Each open block: [parentActive, anyBranchTaken, thisBranchActive]
+        def stack = []
+        def lines = text.split("\n", -1)
+        def out = new StringBuilder()
+        lines.eachWithIndex { String line, int i ->
+            def t = line.trim()
+            def at = "${where}:${i + 1}"
+            boolean active = stack.every { it[2] }
+            if (t.startsWith("//#if ")) {
+                boolean parent = active
+                boolean ok = test(t.substring(6), mc, at)
+                stack << [parent, ok, parent && ok]
+            } else if (t.startsWith("//#elseif ")) {
+                if (!stack) throw new GradleException("#elseif without #if at ${at}")
+                def top = stack[-1]
+                boolean ok = !top[1] && test(t.substring(10), mc, at)
+                top[1] = top[1] || ok
+                top[2] = top[0] && ok
+            } else if (t == "//#else") {
+                if (!stack) throw new GradleException("#else without #if at ${at}")
+                def top = stack[-1]
+                top[2] = top[0] && !top[1]
+                top[1] = true
+            } else if (t == "//#endif") {
+                if (!stack) throw new GradleException("#endif without #if at ${at}")
+                stack.removeLast()
+            } else if (stack) {
+                def m = line =~ /^(\s*)(?:\/\/\$\$ ?)?(.*)$/
+                m.find()
+                String indent = m.group(1)
+                String code = line.substring(indent.length())
+                boolean commented = code.startsWith("//\$\$")
+                if (commented) code = code.replaceFirst(/^\/\/\$\$ ?/, "")
+                line = active ? indent + code : (code.isEmpty() ? line : indent + "//\$\$ " + code)
+            }
+            out.append(line)
+            if (i < lines.length - 1) out.append("\n")
+        }
+        if (stack) throw new GradleException("#if without #endif in ${where}")
+        return out.toString()
+    }
+
+    static boolean test(String condition, String mc, String at) {
+        return condition.split(/\|\|/).any { String any ->
+            any.split(/&&/).every { String part ->
+                def m = part.trim() =~ /^MC\s*(==|!=|>=|<=|>|<)\s*([0-9.]+)$/
+                if (!m.matches()) throw new GradleException("Cannot read condition '${part.trim()}' at ${at}")
+                int c = compareVersions(mc, m.group(2))
+                switch (m.group(1)) {
+                    case "==": return c == 0
+                    case "!=": return c != 0
+                    case ">=": return c >= 0
+                    case "<=": return c <= 0
+                    case ">": return c > 0
+                    default: return c < 0
+                }
+            }
+        }
+    }
+
+    static int compareVersions(String a, String b) {
+        def x = a.tokenize(".")*.toInteger()
+        def y = b.tokenize(".")*.toInteger()
+        for (int i = 0; i < Math.max(x.size(), y.size()); i++) {
+            int p = i < x.size() ? x[i] : 0
+            int q = i < y.size() ? y[i] : 0
+            if (p != q) return p <=> q
+        }
+        return 0
+    }
+}

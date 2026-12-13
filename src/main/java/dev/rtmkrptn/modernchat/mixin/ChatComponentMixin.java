@@ -69,16 +69,16 @@ public abstract class ChatComponentMixin {
 
     /** Open chat slides down toward the input bar as far and as fast as the design system says. */
     @Unique
-    private static final dev.rtmkrptn.modernchat.design.Anim modernchat$shift = new dev.rtmkrptn.modernchat.design.Anim(0);
+    private static final dev.rtmkrptn.modernchat.design.motion.Anim modernchat$shift = new dev.rtmkrptn.modernchat.design.motion.Anim(0);
     @Unique
     private static long modernchat$shiftNanos;
 
     @Unique
     private float modernchat$openShift() {
-        dev.rtmkrptn.modernchat.design.MotionSpec motion = Design.current().motion();
+        dev.rtmkrptn.modernchat.design.motion.MotionNow motion = Design.current().motion();
         float target = isChatFocused() ? motion.openShift() : -dev.rtmkrptn.modernchat.api.ChatHud.reserved();
         long now = System.nanoTime();
-        float dt = dev.rtmkrptn.modernchat.design.Motion.since(modernchat$shiftNanos, now);
+        float dt = dev.rtmkrptn.modernchat.design.motion.Motion.since(modernchat$shiftNanos, now);
         modernchat$shiftNanos = now;
         modernchat$shift.target(target);
         modernchat$shift.step(dt, motion.open());
@@ -210,7 +210,7 @@ public abstract class ChatComponentMixin {
         int lastFit = -1;
         int i = 0;
         for (; i < lines.size(); i++) {
-            if (i > 0) offset += Design.current().gapBetween(lines.get(i - 1), lines.get(i));
+            if (i > 0) offset += dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(i - 1), lines.get(i));
             if ((i + 1) * lh + offset + Design.current().topReserve() > height) break;
             lastFit = i;
         }
@@ -220,7 +220,7 @@ public abstract class ChatComponentMixin {
         do {
             need = (i + 1) * lh + offset + Design.current().topReserve();
             i++;
-            if (i < lines.size()) offset += Design.current().gapBetween(lines.get(i - 1), lines.get(i));
+            if (i < lines.size()) offset += dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(i - 1), lines.get(i));
         } while (i < lines.size() && !lines.get(i).endOfEntry());
         return (need + lh - 1) / lh * lh;
     }
@@ -472,6 +472,8 @@ public abstract class ChatComponentMixin {
     private void modernchat$endRender(GuiGraphicsExtractor graphics, Font font, int ticks, int mouseX, int mouseY,
                                    ChatComponent.DisplayMode mode, boolean changeCursor, CallbackInfo ci) {
     //#endif
+        // Media kept outside its message, drawn once, after the chat it may move from or to.
+        dev.rtmkrptn.modernchat.module.stage.MediaStage.draw(graphics);
         ChatRenderState.end();
     }
 
@@ -511,7 +513,7 @@ public abstract class ChatComponentMixin {
             ChatView.Node node = ChatView.current();
             int bottom = chatBottom;
             int top = bottom - entryHeight * (node != null ? node.lines() : 1);
-            Design.current().drawMessage(access, top, bottom, width, backgroundOpacity, line, alpha);
+            dev.rtmkrptn.modernchat.module.feed.Feed.drawMessage(access, top, bottom, width, line, alpha);
             return;
         }
         // The background moves and fades with its text (see FadeCollapse and ChatLineConsumerMixin).
@@ -522,10 +524,10 @@ public abstract class ChatComponentMixin {
         int bottom = chatBottom - index * entryHeight;
         int top = bottom - entryHeight;
         if (!Design.current().restyles()) {
-            Design.current().drawSlice(access, top, bottom, width, backgroundOpacity, line, shown);
+            dev.rtmkrptn.modernchat.module.feed.Feed.drawSlice(access, top, bottom, width, line, shown);
         } else if (ChatLayoutState.fits(index)) {
             boolean moved = ChatLayoutState.push(access, index, line);
-            Design.current().drawSlice(access, top, bottom, width, backgroundOpacity, line, shown);
+            dev.rtmkrptn.modernchat.module.feed.Feed.drawSlice(access, top, bottom, width, line, shown);
             if (moved) ChatLayoutState.pop(access, index, line);
         }
         if (drop != 0) access.updatePose(m -> m.translate(0, -drop));

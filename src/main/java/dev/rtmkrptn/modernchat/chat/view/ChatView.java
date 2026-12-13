@@ -6,10 +6,10 @@ import dev.rtmkrptn.modernchat.chat.ChatLayoutState;
 import dev.rtmkrptn.modernchat.chat.MessageLife;
 import dev.rtmkrptn.modernchat.chat.ChatMessages;
 import dev.rtmkrptn.modernchat.config.ModernChatConfig;
-import dev.rtmkrptn.modernchat.design.Anim;
+import dev.rtmkrptn.modernchat.design.motion.Anim;
 import dev.rtmkrptn.modernchat.design.DesignSystem;
-import dev.rtmkrptn.modernchat.design.MessagePose;
-import dev.rtmkrptn.modernchat.design.Motion;
+import dev.rtmkrptn.modernchat.design.motion.MessagePose;
+import dev.rtmkrptn.modernchat.design.motion.Motion;
 import dev.rtmkrptn.modernchat.render.ChatRenderState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -175,7 +175,7 @@ public final class ChatView {
             node.wasInClosed = !chatOpen && node.visible;
         }
 
-        dev.rtmkrptn.modernchat.design.MotionSpec motion = Design.current().motion();
+        dev.rtmkrptn.modernchat.design.motion.MotionNow motion = Design.current().motion();
         for (Node node : order) {
             node.enter.target(1);
             if (node.leaving) {
@@ -233,7 +233,7 @@ public final class ChatView {
     }
 
     private static float gap(Node lower, Node upper) {
-        return Design.current().gapBetween(lines.get(lower.end - 1), lines.get(upper.start));
+        return dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(lower.end - 1), lines.get(upper.start));
     }
 
     /** Whole screen pixels only, so pixel text stays crisp and does not shimmer while it moves. */
@@ -263,7 +263,7 @@ public final class ChatView {
         for (int n = order.size() - 1; n >= 0; n--) {
             Node node = order.get(n);
             GuiMessage message = lines.get(node.start).parent();
-            MessagePose pose = design.messagePose(message, node.enter.value(), node.leave.value());
+            MessagePose pose = dev.rtmkrptn.modernchat.module.feed.Feed.pose(design, message, node.enter.value(), node.leave.value());
             float alpha = node.alpha() * pose.alpha();
             if (alpha <= 0.003f) continue;
             if (open && (node.bottom > limit || node.bottom + node.height < -lineHeight)) continue;
@@ -286,7 +286,7 @@ public final class ChatView {
             try {
                 if (backgrounds) {
                     GuiMessage.Line line = lines.get(node.start);
-                    float dx = Design.current().restyles() ? Design.current().lineX(line) : 0;
+                    float dx = Design.current().restyles() ? dev.rtmkrptn.modernchat.module.feed.Feed.lineX(line) : 0;
                     float up = node.bottom;
                     current = node;
                     access.updatePose(m -> m.translate(dx, -up));
@@ -307,7 +307,7 @@ public final class ChatView {
                     boolean picture = line.content() instanceof dev.rtmkrptn.modernchat.render.MediaSpacer;
                     if (open && !picture && !lenient && (up + lineHeight > limit || up < -0.5f)) continue;
                     if (open && !picture && lenient && (up > limit || up + lineHeight + Design.current().padY() < 0)) continue;
-                    float dx = Design.current().restyles() ? Design.current().lineX(line) : 0;
+                    float dx = Design.current().restyles() ? dev.rtmkrptn.modernchat.module.feed.Feed.lineX(line) : 0;
                     access.updatePose(m -> m.translate(dx, -up));
                     try {
                         consumer.accept(line, 0, alpha);

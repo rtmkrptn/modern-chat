@@ -1,8 +1,6 @@
 package dev.rtmkrptn.modernchat.design.theme;
 
 import dev.rtmkrptn.modernchat.design.Look;
-import dev.rtmkrptn.modernchat.design.messenger.MessengerTokens;
-import dev.rtmkrptn.modernchat.design.modern.ModernTokens;
 
 /**
  * One design system's editable values: colours, opacity, sizes, spacing and motion. Each style
@@ -76,8 +74,8 @@ public final class Theme {
     }
 
     /**
-     * The style as it ships: its tokens. Sizes start from the player's vanilla chat settings, so
-     * nothing moves when the theme is first made.
+     * The style as it ships: its design system's token values. Sizes start from the player's
+     * vanilla chat settings, so nothing moves when the theme is first made.
      */
     public static Theme defaults(Look look) {
         Theme t = new Theme();
@@ -86,46 +84,7 @@ public final class Theme {
         t.width = net.minecraft.client.gui.components.ChatComponent.getWidth(o.chatWidth().get());
         t.heightOpen = net.minecraft.client.gui.components.ChatComponent.getHeight(o.chatHeightFocused().get());
         t.heightClosed = net.minecraft.client.gui.components.ChatComponent.getHeight(o.chatHeightUnfocused().get());
-        switch (look) {
-            case CLASSIC -> {
-                t.surface = hex(0x000000);
-                t.opacity = dev.rtmkrptn.modernchat.design.classic.ClassicTokens.OPACITY;
-                t.padX = 0;
-                t.padY = 0;
-                t.gapJoined = 0;
-                t.gapSeparate = 0;
-                t.roundness = 0;
-            }
-            case MODERN -> {
-                t.surface = hex(ModernTokens.CARD);
-                t.ownSurface = hex(ModernTokens.OWN_CARD);
-                t.accent = hex(ModernTokens.OWN_ACCENT);
-                t.divider = hex(ModernTokens.DIVIDER);
-                t.ownDivider = hex(ModernTokens.OWN_DIVIDER);
-                t.time = hex(ModernTokens.TIME);
-                t.ownTime = hex(ModernTokens.OWN_TIME);
-                t.opacity = ModernTokens.OPACITY;
-                t.padX = ModernTokens.PAD_X;
-                t.padY = ModernTokens.PAD_Y;
-                t.gapJoined = ModernTokens.GAP_JOINED;
-                t.gapSeparate = ModernTokens.GAP_SEPARATE;
-                t.roundness = ModernTokens.ROUNDNESS;
-            }
-            case MESSENGER -> {
-                t.surface = hex(MessengerTokens.INCOMING);
-                t.ownSurface = hex(MessengerTokens.OWN);
-                t.serviceSurface = hex(MessengerTokens.SERVICE);
-                t.time = hex(MessengerTokens.TIME);
-                t.ownTime = hex(MessengerTokens.OWN_TIME);
-                t.opacity = MessengerTokens.OPACITY;
-                t.padX = MessengerTokens.PAD_X;
-                t.padY = MessengerTokens.PAD_Y;
-                t.gapJoined = MessengerTokens.GAP_JOINED;
-                t.gapSeparate = MessengerTokens.GAP_SEPARATE;
-                t.roundness = MessengerTokens.ROUNDNESS;
-                t.bounce = MessengerTokens.BOUNCE;
-            }
-        }
+        ThemeTokens.fill(t, dev.rtmkrptn.modernchat.design.Design.of(look).tokens().defaults());
         return t;
     }
 

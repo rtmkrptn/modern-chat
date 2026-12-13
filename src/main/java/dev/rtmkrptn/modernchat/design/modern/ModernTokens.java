@@ -1,64 +1,62 @@
 package dev.rtmkrptn.modernchat.design.modern;
 
-import dev.rtmkrptn.modernchat.design.Curve;
-import dev.rtmkrptn.modernchat.design.MotionSpec;
 import dev.rtmkrptn.modernchat.design.component.LinkPalette;
+import dev.rtmkrptn.modernchat.design.motion.Animations;
+import dev.rtmkrptn.modernchat.design.motion.Curve;
+import dev.rtmkrptn.modernchat.design.token.BaseTokens;
+import dev.rtmkrptn.modernchat.design.token.Token;
+import dev.rtmkrptn.modernchat.design.token.TokenTable;
 
-import static dev.rtmkrptn.modernchat.design.Space.*;
+import static dev.rtmkrptn.modernchat.design.token.DesignTokens.*;
 
 /** Modern's tokens: every size, colour and speed the Modern look uses. */
 public final class ModernTokens {
-    // ---- spacing ----
-    /** Card padding above the first line box and below the last (3px around the letters). */
-    public static final int PAD_Y = S;
-    /** Card padding left and right. */
-    public static final int PAD_X = M;
-    /** A 1px divider with S of card on each side, between messages joined in one card. */
-    public static final int GAP_JOINED = S + XS + S;
-    /** Between cards that are separate. */
-    public static final int GAP_SEPARATE = L;
-    public static final int HEAD = 8;
-    /** Chat-local x of the chat area's left edge (vanilla text starts 2px in): the cards' left edge. */
-    public static final int EDGE = -S;
-    /** Text start for messages with a head: card padding, head, then a medium gap. */
-    /** Text start for other messages: just the card padding. */
-    /** Space between a card's first line and its time. */
-    public static final int TIME_GAP = L;
-    /** Stepped corners, in fine pixels: two in, then one. */
-    /** Corner roundness (see Corners): two fine-pixel steps. */
-    public static final int ROUNDNESS = 2;
-    /** Edge bar width in fine pixels: your own cards get the wider one. */
-    public static final int BAR = 1;
-    public static final int OWN_BAR = 2;
+    public static final Token<Integer> HEAD_TO_TEXT = Token.px("modern.headToText", "Between a card's head and its text.");
+    public static final Token<Integer> PAST_CHAT = Token.px("modern.pastChat",
+            "How far a card may reach past the chat's right edge.");
+    public static final Token<Integer> BAR = Token.fine("modern.bar", "Width of the edge bar in everyone else's colour.");
+    public static final Token<Integer> OWN_BAR = Token.fine("modern.ownBar", "Width of the edge bar on your own cards.");
+    public static final Token<Integer> BAR_OPACITY = Token.opacityByte("modern.barOpacity",
+            "How solid everyone else's edge bars are (yours are solid).");
+    public static final Token<Integer> DIVIDER_WIDTH = Token.fine("modern.dividerWidth",
+            "Thickness of the divider between messages of one card.");
 
-    // ---- colour ----
-    public static final int CARD = 0x14171D;
-    public static final int OWN_CARD = 0x16273F;
-    public static final int OWN_ACCENT = 0x5B8CFF;
-    public static final int DIVIDER = 0x2A303A;
-    public static final int OWN_DIVIDER = 0x2A4466;
-    public static final int TIME = 0x7C8594;
-    public static final int OWN_TIME = 0x8FB3D9;
-    /** A card is this much more opaque than vanilla's chat background setting, up to MAX_OPACITY. */
-    /** Card opacity. */
-    public static final float OPACITY = 0.75f;
-    /** Other players' edge bars are a little see-through (0 to 255). */
-    public static final int BAR_ALPHA = 200;
+    public static final TokenTable TABLE = TokenTable.builder().from(BaseTokens.TABLE)
+            // Cards start at the chat area's left edge; vanilla text starts S in.
+            .derive(EDGE, v -> -v.px(SPACE_S))
+            .derive(SURFACE_PAD_X, v -> v.px(SPACE_M))
+            // 3px of card around the letters.
+            .derive(SURFACE_PAD_Y, v -> v.px(SPACE_S))
+            // A 1px divider with S of card on each side.
+            .derive(GAP_IN_RUN, v -> v.px(SPACE_S) + v.px(SPACE_XS) + v.px(SPACE_S))
+            .derive(GAP_BETWEEN, v -> v.px(SPACE_L))
+            .set(ROUNDNESS, 2)
+            .derive(HEAD_TO_TEXT, v -> v.px(SPACE_M))
+            .derive(PAST_CHAT, v -> v.px(SPACE_M))
+            .set(BAR, 1)
+            .set(OWN_BAR, 2)
+            .set(BAR_OPACITY, 200)
+            .set(DIVIDER_WIDTH, 1)
+            // Snappy: places and fades most of the way in a tenth of a second; a timed-out card
+            // fades where it is, then its place closes.
+            .set(PLACE, Curve.ease(30f))
+            .set(FADE, Curve.ease(30f))
+            .set(ENTER, Curve.ease(30f))
+            .set(EXIT, Curve.ease(7f))
+            .set(OPEN, Curve.ease(30f))
+            // Open chat slides down to just above the input bar, S over the screen's margin.
+            .derive(OPEN_SLIDE, v -> (float) (v.px(VANILLA_CHAT_BOTTOM)
+                    - (v.px(INPUT_BAR_HEIGHT) + v.px(SPACE_S) + v.px(SCREEN_MARGIN))))
+            .build();
+
+    /** A new card opens its place and fades in where it is. */
+    public static final Animations ANIMATIONS = Animations.still();
 
     public static final LinkPalette LINK = new LinkPalette(0x1E232C, 0x5B8CFF, 0x7C8594, 0xFFFFFF, 0xB8C0CC, true, 255, true);
     public static final LinkPalette OWN_LINK = new LinkPalette(0x22385A, 0x8FB3FF, 0x8FB3D9, 0xFFFFFF, 0xC4D4EA, true, 255, true);
     public static final int PREVIEW_BORDER = 0xFF2A303A;
     public static final int PREVIEW_FILL = 0xFF14171D;
     public static final int PREVIEW_HOST = 0xFF7C8594;
-
-    // ---- motion ----
-    /**
-     * Modern's motion: snappy. Places and fades most of the way in a tenth of a second; a new card
-     * opens its place and fades in where it is; a timed-out card fades where it is, then its place closes; open chat slides down to just above the input bar
-     * (vanilla's chat bottom is 40px up; the bar is 16px, S over the edge).
-     */
-    public static final MotionSpec MOTION = new MotionSpec(Curve.ease(30f), Curve.ease(30f), Curve.ease(30f),
-            Curve.ease(7f), Curve.ease(30f), 40 - (16 + S + 2), 16f, true);
 
     private ModernTokens() {
     }

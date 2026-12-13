@@ -57,7 +57,16 @@ public final class ModernChatClient implements ClientModInitializer {
         copyCoordsKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.modernchat.copy_coords", InputConstants.UNKNOWN.getValue(), CATEGORY));
 
+        dev.rtmkrptn.modernchat.module.input.BuiltInActions.register(clipboardKey, shareCoordsKey);
+        dev.rtmkrptn.modernchat.module.input.CustomActions.registerKeys(CATEGORY);
+        dev.rtmkrptn.modernchat.module.input.CustomActions.sync();
+
         ClientTickEvents.END_CLIENT_TICK.register(ModernChatClient::onEndTick);
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register(
+                (handler, sender, mc) -> {
+                    dev.rtmkrptn.modernchat.chat.ChatMessages.newSession();
+                    dev.rtmkrptn.modernchat.module.stage.MediaStage.clear();
+                });
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> ClipboardHistory.save());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> dispatcher.register(
                 ClientCommands.literal("modernchat")
@@ -96,6 +105,7 @@ public final class ModernChatClient implements ClientModInitializer {
                         .then(ClientCommands.literal("reload").executes(c -> {
                             ModernChatConfig.load();
                             EmojiRegistry.load();
+                            dev.rtmkrptn.modernchat.module.input.CustomActions.sync();
                             c.getSource().sendFeedback(Lang.c("command.reloaded"));
                             return 1;
                         }))));
@@ -123,6 +133,7 @@ public final class ModernChatClient implements ClientModInitializer {
         while (copyCoordsKey.consumeClick()) {
             CoordinateShare.copyToClipboard(mc);
         }
+        dev.rtmkrptn.modernchat.module.input.CustomActions.tick(mc);
     }
 
     private static boolean openClipboardRequested;
@@ -171,7 +182,17 @@ public final class ModernChatClient implements ClientModInitializer {
     }
 
     /** Rebuilds chat lines (so spacers appear or disappear) without resetting the scroll position. */
+    /**
+     * Rebuilds the chat's lines (a picture changed size, a message was hidden). Never while the
+     * chat draws: it walks its lines by position, and a rebuild would pull them from under it. A
+     * rebuild asked for then (media loading again as it comes back on screen) waits until the
+     * chat has finished drawing.
+     */
     public static void refreshChatLayout() {
+        if (dev.rtmkrptn.modernchat.render.ChatRenderState.drawing()) {
+            dev.rtmkrptn.modernchat.render.ChatRenderState.rebuildAfterDrawing();
+            return;
+        }
         ((ChatComponentAccessor) dev.rtmkrptn.modernchat.compat.Mc.chat()).modernchat$refreshTrimmedMessages();
     }
 

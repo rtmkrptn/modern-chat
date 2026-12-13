@@ -50,7 +50,7 @@ public final class FadeCollapse {
 
     /** Seconds since {@code last} (at most one), or the test's fixed step. */
     public static float frameTime(long last, long now) {
-        if (dev.rtmkrptn.modernchat.design.Motion.fixedStep > 0) return dev.rtmkrptn.modernchat.design.Motion.fixedStep;
+        if (dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep > 0) return dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep;
         return last == 0 ? 1 : Math.min(1, (now - last) / 1e9f);
     }
 
@@ -63,7 +63,7 @@ public final class FadeCollapse {
         long now = System.nanoTime();
         float dt = frameTime(lastNanos, now);
         lastNanos = now;
-        float k = dev.rtmkrptn.modernchat.design.Motion.ease(dt, Design.current().motion().place().easeSpeed());
+        float k = dev.rtmkrptn.modernchat.design.motion.Motion.ease(dt, Design.current().motion().place().easeSpeed());
         boolean wasOpen = focused;
         focused = chatOpen;
         if (chatOpen) closing.clear();
@@ -125,8 +125,8 @@ public final class FadeCollapse {
             if (c > 0 && start > 0 && next.get(out.get(start - 1).parent()) <= 0) {
                 int up = end;
                 while (up < n && next.get(out.get(up).parent()) > 0) up++;
-                int gapNow = Design.current().gapBetween(out.get(start - 1), out.get(start));
-                int gapAfter = up < n ? Design.current().gapBetween(out.get(start - 1), out.get(up)) : 0;
+                int gapNow = dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(out.get(start - 1), out.get(start));
+                int gapAfter = up < n ? dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(out.get(start - 1), out.get(up)) : 0;
                 height += gapNow - gapAfter;
             }
             float o = height * c;
@@ -153,7 +153,7 @@ public final class FadeCollapse {
                 fitsClosed[i] = true; // gone from the closed chat anyway; its place collapses
                 continue;
             }
-            used += lineHeight + (lowerShown != null ? Design.current().gapBetween(lowerShown, line) : 0);
+            used += lineHeight + (lowerShown != null ? dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lowerShown, line) : 0);
             lowerShown = line;
             fitsClosed[i] = used <= limit;
         }
@@ -186,7 +186,7 @@ public final class FadeCollapse {
         if (!chatOpen) {
             float cum = Design.current().bottomReserve() + Design.current().topReserve();
             for (int i = 0; i < m; i++) {
-                cum += lineHeight + (i > 0 ? Design.current().gapBetween(out.get(i - 1), out.get(i)) : 0);
+                cum += lineHeight + (i > 0 ? dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(out.get(i - 1), out.get(i)) : 0);
                 if (cum - below[i] <= limit + 0.5f) visitLines = Math.max(visitLines, i + 1);
             }
         }

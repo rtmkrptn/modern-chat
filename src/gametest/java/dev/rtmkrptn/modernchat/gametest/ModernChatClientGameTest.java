@@ -46,7 +46,11 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext ctx) {
         if (System.getenv("MODERNCHAT_SHOTS") != null) return; // taking the Modrinth screenshots instead (ModrinthShots)
+        // MODERNCHAT_TEST=bar runs only that part (InputBarGameTest).
+        if (System.getenv("MODERNCHAT_TEST") != null) return;
+        net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
         try (TestSingleplayerContext sp = ctx.worldBuilder().create()) {
+            save = sp.getWorldSave();
             ctx.waitFor(mc -> mc.player != null && mc.level != null);
             ctx.waitTicks(40);
 
@@ -689,9 +693,12 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             ctx.getInput().typeChars("paste: ");
             // TestInput sends key events with modifiers=0 even while modifier keys are held, so
             // deliver the event the real keyboard would: V with Shift and the platform's
-            // shortcut modifier (Cmd on macOS, Ctrl elsewhere), exactly as vanilla's paste reads it.
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.compat.Mc.screen().keyPressed(
+            // shortcut modifier (Cmd on macOS, Ctrl elsewhere), through the game's keyboard handler as a
+            // real key comes (the input bar's shortcuts sit there).
+            ctx.runOnClient(mc -> Keyboard.key(mc, InputConstants.PRESS,
                     dev.rtmkrptn.modernchat.compat.Mc.keyEvent(InputConstants.KEY_V, 'v', 1 | InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER)));
+            ctx.runOnClient(mc -> Keyboard.key(mc, InputConstants.RELEASE,
+                    dev.rtmkrptn.modernchat.compat.Mc.keyEvent(InputConstants.KEY_V, 'v', 0)));
             ctx.waitTick();
             check("shortcut opens the popup", "true", ctx.computeOnClient(mc -> Boolean.toString(ClipboardPopup.current() != null)));
             ctx.runOnClient(mc -> ClipboardPopup.current().paste(0));
@@ -791,7 +798,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
                     "minecraft:overworld is now at time marker minecraft:day, a service line long enough to wrap")));
             ctx.waitTicks(230);
             ctx.takeScreenshot("modernchat-collapse-closed");
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.02f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.02f);
             openChat(ctx);
             for (int f = 0; f < 6; f++) {
                 ctx.takeScreenshot("modernchat-collapse-open-" + f);
@@ -804,7 +811,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             step("messenger: a GIF pushed out of the kept ones fades, gives up its place, comes back (frames)");
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 dev.rtmkrptn.modernchat.compat.Mc.chat().clearMessages(false);
             });
             fakePlayerMessage(ctx, "Alex", "older line above the gif");
@@ -814,7 +821,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(230);
             ctx.takeScreenshot("modernchat-gifcollapse-kept");
             fakePlayerMessage(ctx, "Bob", "newer than the gif");
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.02f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.02f);
             for (int f = 0; f < 8; f++) {
                 ctx.takeScreenshot("modernchat-gifcollapse-push-" + f);
                 ctx.waitTicks(3);
@@ -833,7 +840,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             step("scrolled up, rebuilding the lines (a picture loading) keeps the view where it is");
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 dev.rtmkrptn.modernchat.compat.Mc.chat().clearMessages(false);
                 ModernChatConfig.get().keepLastMessages = 0;
             });
@@ -862,14 +869,14 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             GuiMessage right = waitForMessage(ctx, "mine from the right");
             check("messenger: someone else's bubble flies in from the left, yours from the right", "true|true|true", ctx.computeOnClient(mc -> {
                 var d = dev.rtmkrptn.modernchat.design.Design.MESSENGER;
-                return (d.messagePose(left, 0, 0).dx() < 0) + "|" + (d.messagePose(right, 0, 0).dx() > 0)
-                        + "|" + (d.messagePose(right, 1, 0) == dev.rtmkrptn.modernchat.design.MessagePose.REST);
+                return (dev.rtmkrptn.modernchat.module.feed.Feed.pose(d, left, 0, 0).dx() < 0) + "|" + (dev.rtmkrptn.modernchat.module.feed.Feed.pose(d, right, 0, 0).dx() > 0)
+                        + "|" + (dev.rtmkrptn.modernchat.module.feed.Feed.pose(d, right, 1, 0) == dev.rtmkrptn.modernchat.design.motion.MessagePose.REST);
             }));
             check("classic: a new line rises into place; modern: it stays put", "true|true", ctx.computeOnClient(mc ->
-                    (dev.rtmkrptn.modernchat.design.Design.CLASSIC.messagePose(left, 0, 0).dy() > 0) + "|"
-                            + !dev.rtmkrptn.modernchat.design.Design.MODERN.messagePose(left, 0, 0).moves()));
+                    (dev.rtmkrptn.modernchat.module.feed.Feed.pose(dev.rtmkrptn.modernchat.design.Design.CLASSIC, left, 0, 0).dy() > 0) + "|"
+                            + !dev.rtmkrptn.modernchat.module.feed.Feed.pose(dev.rtmkrptn.modernchat.design.Design.MODERN, left, 0, 0).moves()));
             ctx.waitTicks(20);
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.02f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.02f);
             fakePlayerMessage(ctx, "Bob", "flying in");
             for (int f = 0; f < 8; f++) {
                 ctx.takeScreenshot("modernchat-messenger-flyin-" + f);
@@ -880,7 +887,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
                 ctx.takeScreenshot("modernchat-messenger-flyin-own-" + f);
                 ctx.waitTick();
             }
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0);
             ctx.waitTicks(20);
             check("the bubbles come to rest", "true", ctx.computeOnClient(mc -> String.valueOf(dev.rtmkrptn.modernchat.chat.view.ChatView.settled())));
 
@@ -950,7 +957,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             check("a speed of 2 runs the motion twice as fast", "60.0", ctx.computeOnClient(mc -> {
                 var t = dev.rtmkrptn.modernchat.design.theme.Themes.of(dev.rtmkrptn.modernchat.design.Look.MODERN);
                 t.speed = 2f;
-                float s = ((dev.rtmkrptn.modernchat.design.Curve.Ease) dev.rtmkrptn.modernchat.design.Design.current().motion().place()).speed();
+                float s = ((dev.rtmkrptn.modernchat.design.motion.Curve.Ease) dev.rtmkrptn.modernchat.design.Design.current().motion().place()).speed();
                 t.speed = 1f;
                 return String.valueOf(s);
             }));
@@ -1007,7 +1014,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             for (String t : new String[]{"tsyap", "ym", "efvpfvm", "apvam"}) fakePlayerMessage(ctx, me, t);
             fakePlayerMessage(ctx, me, GIF_URL + "?flick");
             ctx.waitTicks(40);
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.016f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.016f);
             ctx.takeScreenshot("modernchat-mflick-closed");
             openChat(ctx);
             for (int f = 0; f < 14; f++) {
@@ -1026,14 +1033,14 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             closeScreen(ctx);
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 dev.rtmkrptn.modernchat.compat.Mc.chat().clearMessages(false);
                 ModernChatConfig.get().chatStyle = styleBeforeMotion;
             });
 
             step("messenger: a kept group with GIFs moves smoothly when chat opens and closes (frames)");
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 dev.rtmkrptn.modernchat.compat.Mc.chat().clearMessages(false);
                 ModernChatConfig.get().keepLastMessages = 3;
             });
@@ -1043,7 +1050,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             fakePlayerMessage(ctx, "Alex", GIF_URL + "?2");
             ctx.waitTicks(40);
             ctx.waitTicks(230);
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.004f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.004f);
             ctx.takeScreenshot("modernchat-gifgroup-closed");
             openChat(ctx);
             for (int f = 0; f < 6; f++) {
@@ -1058,7 +1065,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             step("modern, keep 3: closing chat, the GIF above the kept group goes and the whole group slides (frames)");
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 dev.rtmkrptn.modernchat.compat.Mc.chat().clearMessages(false);
                 ModernChatConfig.get().chatStyle = "modern";
                 ModernChatConfig.get().keepLastMessages = 3;
@@ -1078,7 +1085,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(250);
             openChat(ctx);
             ctx.waitTicks(10);
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.004f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.004f);
             closeScreen(ctx);
             for (int f = 0; f < 8; f++) {
                 ctx.takeScreenshot("modernchat-keptgroup-close-" + f);
@@ -1094,7 +1101,7 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             closeScreen(ctx);
             ctx.runOnClient(mc -> {
-                dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0;
+                dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0;
                 ModernChatConfig.get().chatStyle = styleKept;
                 ModernChatConfig.get().keepLastMessages = 0;
             });
@@ -1115,13 +1122,13 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             ctx.waitTicks(5);
             ctx.takeScreenshot("modernchat-freshopen-closed");
             // One animation step per frame: the top message's card edge must grow in smoothly.
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0.02f);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0.02f);
             openChat(ctx);
             for (int i = 0; i < 12; i++) {
                 ctx.takeScreenshot("modernchat-freshopen-" + i);
                 ctx.waitTick();
             }
-            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.Motion.fixedStep = 0);
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.design.motion.Motion.fixedStep = 0);
             closeScreen(ctx);
 
             step("a server's own chat format: the player is found, grouped, and anti-junk cleans it");
@@ -1219,6 +1226,24 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             });
             ctx.waitFor(mc -> net.minecraft.client.resources.language.I18n.get("modernchat.settings.title").equals("Modern Chat settings")
                     && dev.rtmkrptn.modernchat.compat.Mc.overlay() == null, 2400);
+
+            step("leaving the world and coming back at once");
+            ctx.runOnClient(mc -> ChatMessages.setLook("modern"));
+            sendChat(ctx, "said before leaving");
+            waitForMessage(ctx, "said before leaving");
+            closeScreen(ctx);
+        }
+        try (TestSingleplayerContext again = save.open()) {
+            ctx.waitFor(mc -> mc.player != null && mc.level != null);
+            ctx.waitTicks(20);
+            sendChat(ctx, "said after coming back");
+            GuiMessage back = waitForMessage(ctx, "said after coming back");
+            closeScreen(ctx);
+            check("a message after rejoining starts a card of its own, however soon", "false",
+                    Boolean.toString(ChatMessages.meta(back.content()).stacked()));
+            ctx.runOnClient(mc -> ChatMessages.restyleAll());
+            check("and stays apart when the chat is rebuilt (a change of style)", "false",
+                    Boolean.toString(ChatMessages.meta(waitForMessage(ctx, "said after coming back").content()).stacked()));
         }
         System.out.println("[Modern Chat gametest] " + (failures == 0 ? "ALL CHECKS PASSED" : failures + " CHECK(S) FAILED"));
         if (failures > 0) throw new AssertionError(failures + " Modern Chat check(s) failed; see log");

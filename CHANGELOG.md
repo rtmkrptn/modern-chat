@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.0 (2026-12-13)
+
+- **The input bar is yours to arrange.** Buttons that do not fit, or that you take out, wait in a
+  shade behind "⋯". Press Edit there (or right-click a button) to drag buttons in and out and
+  put them in any order. Make your own buttons: a short name, an icon (a letter, or an emoji from
+  the picker), and a command (with the same help as in chat) or text that is sent at once or
+  typed into the box to finish.
+- **Shortcuts for every button**, in open chat (Ctrl/Cmd or Alt with a key) and in the game
+  (set in Controls, like any key). A shortcut the text box needs, or one another button has, is
+  refused with the reason, and a key that ran a shortcut never also types or reaches the game.
+  The clipboard history is Ctrl/Cmd+Shift+V by default, as before.
+- **A GIF or picture sent on its own is just the picture.** In Messenger it no longer sits in a
+  bubble: its corners are rounded, the time is on it and the sender's head beside it. In every
+  style pictures round off like the style's surfaces, and a GIF has a small GIF label in its corner.
+- **Loading pictures and GIFs hold their own place.** The place kept for them while they load has
+  the size they will have (a picture's size is read from its first bytes) and their shape, so
+  nothing jumps or changes shape when they arrive.
+- **Fixed:** the game could crash when a GIF or picture dropped from memory came back on screen
+  and loaded again while the chat was drawing.
+- For other mods:
+  - `ChatActions` adds a button to the input bar, with an icon, a state and a key.
+  - Media can say its shape (round) and what to show over it (how far it has played, whether it
+    has sound); the chat style draws these in its own look, in chat and under the closed chat.
+  - Media can be shown bare, with no bubble or card behind it (a round video), and can say its
+    size before it loads (`Source.size`), so its place is kept in its shape.
+  - Media can ask to stay on screen (`keepOnScreen`): Modern Chat then moves it between the chat
+    and a place under the closed chat, in one continuous movement, never drawn twice or missing.
+    A widget under the closed chat can stay in the column where open chat showed its media.
+
 ## 1.0.1 (2026-12-13)
 
 - **Fixed:** turning Colour emoji off did not make emoji black and white. Single emoji stayed in

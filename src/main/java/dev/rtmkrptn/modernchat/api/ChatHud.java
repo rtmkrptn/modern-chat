@@ -2,6 +2,7 @@ package dev.rtmkrptn.modernchat.api;
 
 import dev.rtmkrptn.modernchat.chat.ChatLayoutState;
 import dev.rtmkrptn.modernchat.design.Design;
+import dev.rtmkrptn.modernchat.design.token.DesignTokens;
 import net.minecraft.client.Minecraft;
 import org.jspecify.annotations.Nullable;
 
@@ -13,8 +14,6 @@ import java.util.function.IntSupplier;
  * Where the widget goes is the current chat style's to say: {@link #slot()}.
  */
 public final class ChatHud {
-    /** Vanilla draws the chat this far right of its own origin, before scaling. */
-    private static final float CHAT_ORIGIN_X = 4;
     private static @Nullable IntSupplier reserved;
 
     private ChatHud() {}
@@ -32,7 +31,7 @@ public final class ChatHud {
     /** How far the closed chat's messages move up now, in GUI pixels: the widget and the style's gap. */
     public static int reserved() {
         IntSupplier r = reserved;
-        int h = r == null ? 0 : Math.max(0, r.getAsInt());
+        int h = Math.max(r == null ? 0 : r.getAsInt(), dev.rtmkrptn.modernchat.module.stage.MediaStage.dockHeight());
         if (h == 0) return 0;
         return h + Math.round(Design.current().separateGap() * ChatLayoutState.scale());
     }
@@ -44,10 +43,33 @@ public final class ChatHud {
      */
     public record Slot(float x, float bottom, float scale) {}
 
+    /**
+     * As {@link #slot()}, but in the column where open chat last showed {@code media} (a link of
+     * a registered scheme): your own messages on the right in some styles, others' on the left.
+     * The widget then stays where the player saw it. Falls back to {@link #slot()}.
+     */
+    public static Slot slot(java.net.@Nullable URI media) {
+        Slot base = slot();
+        if (media == null) return base;
+        dev.rtmkrptn.modernchat.media.MediaRef ref = dev.rtmkrptn.modernchat.media.MediaRegistry.find(media);
+        float x = ref == null ? Float.NaN : ref.shownX();
+        return Float.isNaN(x) ? base : new Slot(x, base.bottom(), base.scale());
+    }
+
     public static Slot slot() {
         float scale = ChatLayoutState.scale();
         int guiHeight = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        int bottom = net.minecraft.util.Mth.floor((guiHeight - 40) / scale);
-        return new Slot((CHAT_ORIGIN_X + Design.current().pinnedX()) * scale, bottom * scale, scale);
+        var design = Design.current();
+        int bottom = net.minecraft.util.Mth.floor((guiHeight - design.value(DesignTokens.VANILLA_CHAT_BOTTOM)) / scale);
+        return new Slot((design.value(DesignTokens.CHAT_ORIGIN_X) + design.pinnedX()) * scale, bottom * scale, scale);
+    }
+
+    /**
+     * Where {@code media} (a link of a registered scheme) is now: in the chat, kept under the
+     * closed chat (DOCK), or leaving it (AWAY); null when it is only the chat's, as any picture.
+     */
+    public static dev.rtmkrptn.modernchat.module.stage.MediaStage.@Nullable Place place(java.net.URI media) {
+        dev.rtmkrptn.modernchat.media.MediaRef ref = dev.rtmkrptn.modernchat.media.MediaRegistry.find(media);
+        return ref == null ? null : dev.rtmkrptn.modernchat.module.stage.MediaStage.place(ref);
     }
 }

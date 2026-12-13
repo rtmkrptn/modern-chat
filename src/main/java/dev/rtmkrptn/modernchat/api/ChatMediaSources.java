@@ -49,13 +49,47 @@ public final class ChatMediaSources {
         default @Nullable Component hover(URI uri) { return null; }
 
         /**
-         * True while the mod shows this media somewhere else itself (pinned under the chat, say):
-         * chat then keeps its place empty instead of drawing it twice.
+         * True to show this media bare, as it is: its message gets no bubble or card behind it,
+         * is never joined to the messages around it, and leaves out a name row the style would
+         * put above it. For media with a shape of its own (a round video).
          */
-        default boolean shownElsewhere(URI uri) { return false; }
+        default boolean bare(URI uri) { return false; }
+
+        /**
+         * True to keep this media on screen while the chat no longer shows it (a video playing
+         * with sound): under the closed chat, in the column open chat showed it in. Asked every
+         * frame; Modern Chat moves it between the chat and there in one continuous movement, and
+         * lets it leave as the chat style says once this is false.
+         */
+        default boolean keepOnScreen(URI uri) { return false; }
+
+        /**
+         * Its size in chat, in GUI units, when known before it loads (a round video is always the
+         * same size), or null. The chat keeps that room for it while it loads, in its shape, so
+         * nothing moves when it arrives.
+         */
+        default @Nullable Size size(URI uri) { return null; }
+
+        /** The media's outline: a round video is a {@link dev.rtmkrptn.modernchat.element.Media.Shape#CIRCLE}. */
+        default dev.rtmkrptn.modernchat.element.Media.Shape shape(URI uri) {
+            return dev.rtmkrptn.modernchat.element.Media.Shape.RECT;
+        }
+
+        /**
+         * What to show over the media now, asked every frame it is drawn: how far it has played,
+         * whether it has sound. The chat style draws them in its own look, in chat and in the dock
+         * alike; the mod's texture holds only the media's own pixels.
+         */
+        default java.util.List<dev.rtmkrptn.modernchat.element.Media.Overlay> overlays(URI uri) {
+            return java.util.List.of();
+        }
 
         /** Modern Chat no longer shows it (memory budget, chat cleared): free the texture. */
         default void release(URI uri) {}
+    }
+
+    /** A size in chat, in GUI units. */
+    public record Size(int width, int height) {
     }
 
     public interface Loading {

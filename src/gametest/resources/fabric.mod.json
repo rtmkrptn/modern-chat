@@ -7,6 +7,9 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "dev.rtmkrptn.modernchat.gametest.ModernChatClientGameTest",
+      "dev.rtmkrptn.modernchat.gametest.InputBarGameTest",
+      "dev.rtmkrptn.modernchat.gametest.MediaPlaceGameTest",
+      "dev.rtmkrptn.modernchat.gametest.MediaLookGameTest",
       "dev.rtmkrptn.modernchat.gametest.ModrinthShots"
     ]
   },

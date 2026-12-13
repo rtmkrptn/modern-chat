@@ -44,13 +44,25 @@ public final class ChatMediaRenderer {
             ChatRenderState.recordPicture(g, spacer.x(), bandTop, spacer.x() + drawW, bandTop + h, spacer.link());
         }
         switch (ref.state()) {
-            case READY -> blitBand(g, ref, spacer.x(), bandTop, offset, drawW, drawH, h, alpha);
+            case READY -> {
+                if (ref.external() && spacer.band() == 0) noteShown(g, ref, spacer.x(), bandTop);
+                // Media the stage may keep elsewhere: the chat gives its place, and draws it only
+                // while the stage has it here.
+                boolean chatDraws = !ref.external() || (spacer.band() == 0
+                        ? dev.rtmkrptn.modernchat.module.stage.MediaStage.chatAnchor(g, ref, ref.message(), spacer.x(), bandTop, drawW, drawH, alpha)
+                        : dev.rtmkrptn.modernchat.module.stage.MediaStage.chatDraws(ref));
+                if (!chatDraws) return;
+                pictureBand(g, ref, spacer.x(), bandTop, offset, drawW, drawH, h, alpha);
+                // Over the whole picture, from its top band: the chat draws its lines bottom up,
+                // so the bands below are already there.
+                if (spacer.band() == 0) overlays(g, ref, spacer.x(), bandTop, drawW, drawH, alpha);
+            }
             case EVICTED -> {
                 // Texture was dropped for memory; it is back on screen, so fetch it again.
                 MediaRegistry.requestLoad(ref);
-                placeholder(g, spacer.x(), bandTop, drawW, h, alpha);
+                loadingBand(g, ref, spacer.x(), bandTop, offset, drawW, drawH, h, alpha);
             }
-            case LOADING -> placeholder(g, spacer.x(), bandTop, drawW, h, alpha);
+            case LOADING -> loadingBand(g, ref, spacer.x(), bandTop, offset, drawW, drawH, h, alpha);
             default -> { }
         }
     }
@@ -73,46 +85,57 @@ public final class ChatMediaRenderer {
         MediaRef ref = spacer.ref();
         switch (ref.state()) {
             case READY -> {
+                if (ref.external()) noteShown(g, ref, x, top);
                 ChatRenderState.recordPicture(g, x, top, x + w, top + h, spacer.link());
+                if (ref.external() && !dev.rtmkrptn.modernchat.module.stage.MediaStage.chatAnchor(g, ref, ref.message(), x, top, w, h, alpha)) return;
                 MediaRef.Frame frame = ref.currentFrame(ModernChatConfig.get().maxAnimatingGifs);
                 if (frame != null) {
-                    g.blit(dev.rtmkrptn.modernchat.compat.Mc.GUI_TEXTURED, frame.texture(), x, top, frame.u(), frame.v(), w, h,
-                            frame.frameWidth(), frame.frameHeight(), frame.textureWidth(), frame.textureHeight(),
-                            ARGB.white(alpha));
+                    dev.rtmkrptn.modernchat.design.Design.current().drawMediaPicture(g, ref.element(), frame.picture(), x, top, w, h, alpha);
+                    overlays(g, ref, x, top, w, h, alpha);
                 }
             }
             case EVICTED -> {
                 ChatRenderState.recordPicture(g, x, top, x + w, top + h, spacer.link());
                 MediaRegistry.requestLoad(ref);
-                placeholder(g, x, top, w, h, alpha);
+                dev.rtmkrptn.modernchat.design.Design.current().drawMediaLoading(g, ref.element(), x, top, w, h, alpha);
             }
             case LOADING -> {
                 ChatRenderState.recordPicture(g, x, top, x + w, top + h, spacer.link());
-                placeholder(g, x, top, w, h, alpha);
+                dev.rtmkrptn.modernchat.design.Design.current().drawMediaLoading(g, ref.element(), x, top, w, h, alpha);
             }
             default -> { }
         }
     }
 
-    private static void blitBand(GuiGraphicsExtractor g, MediaRef ref, int x, int bandTop, int offset,
-                                 int drawW, int drawH, int h, float alpha) {
-        MediaRef.Frame frame = ref.currentFrame(ModernChatConfig.get().maxAnimatingGifs);
-        if (frame == null) return;
-
-        // Map the destination band back to texture pixels. Exact when the image is not shrunk.
-        float texPerPixel = frame.frameHeight() / (float) drawH;
-        float v = frame.v() + offset * texPerPixel;
-        int srcH = Math.max(1, Math.round(h * texPerPixel));
-        g.blit(dev.rtmkrptn.modernchat.compat.Mc.GUI_TEXTURED, frame.texture(),
-                x, bandTop,
-                frame.u(), v,
-                drawW, h,
-                frame.frameWidth(), srcH,
-                frame.textureWidth(), frame.textureHeight(),
-                ARGB.white(alpha));
+    /**
+     * Where another mod's media sits in open chat, so a widget showing it under the closed chat
+     * goes in the same column (see ChatHud.slot(URI)). Open chat only: there it is at rest,
+     * not drifting out as it times out.
+     */
+    private static void noteShown(GuiGraphicsExtractor g, MediaRef ref, int x, int y) {
+        if (dev.rtmkrptn.modernchat.chat.ChatMessages.chatOpen()) ref.noteShownAt(g, x, y);
     }
 
-    private static void placeholder(GuiGraphicsExtractor g, int x, int bandTop, int w, int h, float alpha) {
-        g.fill(x, bandTop, x + w, bandTop + h, ARGB.color(Math.round(alpha * 96), 0x808080));
+    /** What is shown over media (a GIF's label, a video's progress), drawn by the chat style. */
+    private static void overlays(GuiGraphicsExtractor g, MediaRef ref, int x, int y, int w, int h, float alpha) {
+        dev.rtmkrptn.modernchat.design.Design.current().drawMediaOverlays(g, ref.element(), x, y, w, h, alpha);
+    }
+
+    /** One band of a picture: the whole picture, as the style draws it, cut to this band. */
+    private static void pictureBand(GuiGraphicsExtractor g, MediaRef ref, int x, int bandTop, int offset,
+                                    int drawW, int drawH, int h, float alpha) {
+        MediaRef.Frame frame = ref.currentFrame(ModernChatConfig.get().maxAnimatingGifs);
+        if (frame == null) return;
+        g.enableScissor(x, bandTop, x + drawW, bandTop + h);
+        dev.rtmkrptn.modernchat.design.Design.current().drawMediaPicture(g, ref.element(), frame.picture(), x, bandTop - offset, drawW, drawH, alpha);
+        g.disableScissor();
+    }
+
+    /** One band of the place loading media holds: the whole shape, cut to this band. */
+    private static void loadingBand(GuiGraphicsExtractor g, MediaRef ref, int x, int bandTop, int offset,
+                                    int drawW, int drawH, int h, float alpha) {
+        g.enableScissor(x, bandTop, x + drawW, bandTop + h);
+        dev.rtmkrptn.modernchat.design.Design.current().drawMediaLoading(g, ref.element(), x, bandTop - offset, drawW, drawH, alpha);
+        g.disableScissor();
     }
 }

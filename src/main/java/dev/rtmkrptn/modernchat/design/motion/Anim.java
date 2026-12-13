@@ -1,4 +1,4 @@
-package dev.rtmkrptn.modernchat.design;
+package dev.rtmkrptn.modernchat.design.motion;
 
 /** One animated number: it moves toward its target along a {@link Curve}. */
 public final class Anim {

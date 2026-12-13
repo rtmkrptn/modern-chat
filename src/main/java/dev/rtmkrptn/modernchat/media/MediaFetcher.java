@@ -82,11 +82,24 @@ public final class MediaFetcher {
     }
 
     /** Blocking; call from a worker thread. */
+    /** Told a picture's size in pixels as soon as its first bytes say it, on the fetching thread. */
+    public interface SizeListener {
+        void size(int width, int height);
+    }
+
+    private static final SizeListener NOT_ASKED = (w, h) -> {
+    };
+
     public static Fetched fetch(URI uri) throws IOException, InterruptedException {
+        return fetch(uri, NOT_ASKED);
+    }
+
+    /** @param onSize told the size of a linked picture early; not of a page's preview picture */
+    public static Fetched fetch(URI uri, SizeListener onSize) throws IOException, InterruptedException {
         URI video = youTubeThumbnail(uri, "maxresdefault");
         if (video != null) return fetchYouTube(uri, video);
         URI direct = rewriteKnownPages(uri);
-        Response first = get(direct, pagesAllowed());
+        Response first = get(direct, pagesAllowed(), onSize);
         if (first.image != null) return new Fetched(first.bytes, first.image, false, null);
 
         // A web page: its preview text, and the picture it advertises for link previews.
@@ -94,7 +107,7 @@ public final class MediaFetcher {
         URI preview = first.previewImage;
         if (preview != null) {
             try {
-                Response second = get(preview, false);
+                Response second = get(preview, false, NOT_ASKED);
                 if (second.image != null) return new Fetched(second.bytes, second.image, true, info);
             } catch (FetchException e) {
                 if (info == null || info.isEmpty()) throw e;
@@ -126,9 +139,9 @@ public final class MediaFetcher {
         // unlike the sizes in between, has no black bars).
         Response thumb;
         try {
-            thumb = get(thumbnail, false);
+            thumb = get(thumbnail, false, NOT_ASKED);
         } catch (FetchException e) {
-            thumb = get(youTubeThumbnail(link, "mqdefault"), false);
+            thumb = get(youTubeThumbnail(link, "mqdefault"), false, NOT_ASKED);
         }
         return new Fetched(thumb.bytes, thumb.image, true, info);
     }
@@ -186,11 +199,11 @@ public final class MediaFetcher {
         HttpResponse<InputStream> response = CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream body = response.body()) {
             if (response.statusCode() != 200) throw new FetchException(dev.rtmkrptn.modernchat.Lang.t("media.http_status", response.statusCode()));
-            return new Response(readCapped(body, 64 * 1024, false), null, null, null);
+            return new Response(readCapped(body, 64 * 1024, false, NOT_ASKED), null, null, null);
         }
     }
 
-    private static Response get(URI uri, boolean allowPage) throws IOException, InterruptedException {
+    private static Response get(URI uri, boolean allowPage, SizeListener onSize) throws IOException, InterruptedException {
         ModernChatConfig config = ModernChatConfig.get();
         URI current = uri;
         for (int hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -222,7 +235,7 @@ public final class MediaFetcher {
                 if (declared.isPresent() && declared.getAsLong() > config.maxDownloadBytes) {
                     throw new FetchException(dev.rtmkrptn.modernchat.Lang.t("media.too_big", humanBytes(config.maxDownloadBytes)));
                 }
-                byte[] bytes = readCapped(body, config.maxDownloadBytes, true);
+                byte[] bytes = readCapped(body, config.maxDownloadBytes, true, onSize);
                 Format format = sniff(bytes);
                 if (format == null) throw new FetchException(dev.rtmkrptn.modernchat.Lang.t("media.bad_format"));
                 return new Response(bytes, format, null, null);
@@ -388,11 +401,12 @@ public final class MediaFetcher {
     }
 
     /** @param strict throw past the cap (images); otherwise just stop reading (pages). */
-    private static byte[] readCapped(InputStream in, int cap, boolean strict) throws IOException {
+    private static byte[] readCapped(InputStream in, int cap, boolean strict, SizeListener onSize) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream(Math.min(cap, 256 * 1024));
         byte[] buf = new byte[16 * 1024];
         int total = 0;
         int n;
+        boolean sizeKnown = onSize == NOT_ASKED;
         while ((n = in.read(buf)) != -1) {
             if (total + n > cap) {
                 if (strict) throw new FetchException(dev.rtmkrptn.modernchat.Lang.t("media.too_big", humanBytes(cap)));
@@ -401,11 +415,98 @@ public final class MediaFetcher {
             }
             total += n;
             out.write(buf, 0, n);
+            if (!sizeKnown && total <= SIZE_IN_FIRST_BYTES) {
+                int[] size = pixelSize(out.toByteArray());
+                if (size != null) {
+                    sizeKnown = true;
+                    onSize.size(size[0], size[1]);
+                }
+            }
         }
         return out.toByteArray();
     }
 
-    static @Nullable Format sniff(byte[] b) {
+    /** How far into a picture its size is looked for: a JPEG's may follow its EXIF block. */
+    private static final int SIZE_IN_FIRST_BYTES = 64 * 1024;
+
+    /**
+     * A picture's width and height in pixels, read from its first bytes, or null while they do
+     * not say it yet (or for a format that is not a picture).
+     */
+    public static int @Nullable [] pixelSize(byte[] b) {
+        Format format = sniff(b);
+        if (format == null) return null;
+        int w, h;
+        switch (format) {
+            case PNG -> {
+                if (b.length < 24) return null;
+                w = bigEndian32(b, 16);
+                h = bigEndian32(b, 20);
+            }
+            case GIF -> {
+                if (b.length < 10) return null;
+                w = littleEndian16(b, 6);
+                h = littleEndian16(b, 8);
+            }
+            case BMP -> {
+                if (b.length < 26) return null;
+                w = littleEndian32(b, 18);
+                h = Math.abs(littleEndian32(b, 22)); // negative: stored top down
+            }
+            case JPEG -> {
+                int[] size = jpegSize(b);
+                if (size == null) return null;
+                w = size[0];
+                h = size[1];
+            }
+            default -> {
+                return null;
+            }
+        }
+        return w > 0 && h > 0 ? new int[] {w, h} : null;
+    }
+
+    /** Walks a JPEG's segments to its frame header (SOF), which holds the size. */
+    private static int @Nullable [] jpegSize(byte[] b) {
+        int i = 2;
+        while (i + 9 < b.length) {
+            if ((b[i] & 0xFF) != 0xFF) return null;
+            int marker = b[i + 1] & 0xFF;
+            if (marker == 0xFF) {
+                i++; // padding
+                continue;
+            }
+            boolean standalone = marker == 0x01 || (marker >= 0xD0 && marker <= 0xD8);
+            if (standalone) {
+                i += 2;
+                continue;
+            }
+            // Frame headers are C0 to CF, except C4 (Huffman tables), C8 (reserved) and CC (arithmetic coding).
+            if (marker >= 0xC0 && marker <= 0xCF && marker != 0xC4 && marker != 0xC8 && marker != 0xCC) {
+                return new int[] {bigEndian16(b, i + 7), bigEndian16(b, i + 5)};
+            }
+            i += 2 + bigEndian16(b, i + 2);
+        }
+        return null;
+    }
+
+    private static int bigEndian16(byte[] b, int at) {
+        return (b[at] & 0xFF) << 8 | (b[at + 1] & 0xFF);
+    }
+
+    private static int bigEndian32(byte[] b, int at) {
+        return bigEndian16(b, at) << 16 | bigEndian16(b, at + 2);
+    }
+
+    private static int littleEndian16(byte[] b, int at) {
+        return (b[at] & 0xFF) | (b[at + 1] & 0xFF) << 8;
+    }
+
+    private static int littleEndian32(byte[] b, int at) {
+        return littleEndian16(b, at) | littleEndian16(b, at + 2) << 16;
+    }
+
+    public static @Nullable Format sniff(byte[] b) {
         if (b.length >= 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return Format.PNG;
         if (b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return Format.JPEG;
         if (b.length >= 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') return Format.GIF;

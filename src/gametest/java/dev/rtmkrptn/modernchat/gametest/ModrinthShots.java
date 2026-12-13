@@ -413,7 +413,95 @@ public class ModrinthShots implements FabricClientGameTest {
                 shot(ctx, "08-portal-clipboard-" + look);
                 closeScreen(ctx);
             });
+
+            // ================= E. The wheat farm in the morning: your own buttons
+            int[] e = flat(sp, 220, 0);
+            int ex = e[0], ey = e[1], ez = e[2];
+            System.out.println("[shots] farm at " + ex + " " + ey + " " + ez);
+            cmd(sp, "forceload add " + (ex - 32) + " " + (ez - 40) + " " + (ex + 32) + " " + (ez + 16));
+            ctx.waitTicks(20);
+            level(sp, ex - 12, ey, ez - 18, ex + 12, ez + 4);
+            // Two plots of ripe wheat, a water channel between them, a fence round it all.
+            cmd(sp, "fill " + (ex - 9) + " " + (ey - 1) + " " + (ez - 15) + " " + (ex + 9) + " " + (ey - 1) + " " + (ez - 3) + " minecraft:farmland[moisture=7]");
+            cmd(sp, "fill " + (ex - 9) + " " + ey + " " + (ez - 15) + " " + (ex + 9) + " " + ey + " " + (ez - 3) + " minecraft:wheat[age=7]");
+            cmd(sp, "fill " + ex + " " + (ey - 1) + " " + (ez - 15) + " " + ex + " " + (ey - 1) + " " + (ez - 3) + " minecraft:water");
+            cmd(sp, "fill " + ex + " " + ey + " " + (ez - 15) + " " + ex + " " + ey + " " + (ez - 3) + " minecraft:air");
+            cmd(sp, "fill " + (ex - 10) + " " + ey + " " + (ez - 16) + " " + (ex + 10) + " " + ey + " " + (ez - 16) + " minecraft:oak_fence");
+            cmd(sp, "fill " + (ex - 10) + " " + ey + " " + (ez - 16) + " " + (ex - 10) + " " + ey + " " + (ez - 2) + " minecraft:oak_fence");
+            cmd(sp, "fill " + (ex + 10) + " " + ey + " " + (ez - 16) + " " + (ex + 10) + " " + ey + " " + (ez - 2) + " minecraft:oak_fence");
+            cmd(sp, "setblock " + (ex - 7) + " " + ey + " " + (ez - 1) + " minecraft:composter[level=5]");
+            cmd(sp, "setblock " + (ex + 7) + " " + ey + " " + (ez - 1) + " minecraft:barrel[facing=up]");
+            cmd(sp, "kill @e[type=item]"); // seeds dropped while the field was laid out
+            cmd(sp, "time set 1500");
+            cmd(sp, "tp @p " + ex + ".5 " + (ey + 1) + " " + (ez + 1) + ".5 180 22");
+            ctx.waitTicks(100);
+            mannequinGround(sp, "Mira", ex - 4.5, ey, ez - 9.5, "minecraft:iron_hoe");
+            ctx.waitTicks(30);
+            probe(ctx, "probe-e-farm");
+
+            // Your own buttons: home and the farm on a server with those commands, and a quick reply.
+            String dmButton = ctx.computeOnClient(mc -> {
+                ModernChatConfig config = ModernChatConfig.get();
+                config.inputBar = null;
+                config.customButtons.clear();
+                dev.rtmkrptn.modernchat.module.input.CustomActions.sync();
+                String home = ownButton("Home", "🏠", "/home", true);
+                String farm = ownButton("Farm", "🌾", "/warp farm", true);
+                String gg = ownButton("gg", "👋", "gg wp!", true);
+                String dm = ownButton("DM", "💬", "/msg ", false);
+                dev.rtmkrptn.modernchat.module.input.InputActions.putInBar(home, 0);
+                dev.rtmkrptn.modernchat.module.input.InputActions.putInBar(farm, 1);
+                // Some wait in the shade.
+                for (String id : new String[] {gg, dm, dev.rtmkrptn.modernchat.module.input.BuiltInActions.COORDS}) {
+                    dev.rtmkrptn.modernchat.module.input.InputActions.takeFromBar(id);
+                }
+                dev.rtmkrptn.modernchat.module.input.InputActions.setShortcut(home,
+                        new dev.rtmkrptn.modernchat.module.input.Shortcut(InputConstants.KEY_H, false, true, false));
+                return dm;
+            });
+            style(ctx, "messenger");
+            clear(ctx);
+            say(ctx, "Mira", "wheat's ripe 🌾 come help, i'm at the farm");
+            say(ctx, "TheBjorn", "one sec, dropping stuff at home");
+            send(ctx, "here! left side is mine");
+            ctx.waitTicks(20);
+            both(ctx, look -> {
+                openChat(ctx);
+                ctx.getInput().setCursorPos(0, 0);
+                ctx.clickScreenButton("More");
+                ctx.waitTicks(15);
+                shot(ctx, "13-farm-bar-" + look);
+                closeScreen(ctx);
+            });
+            both(ctx, look -> {
+                ctx.setScreen(() -> new dev.rtmkrptn.modernchat.module.input.ActionScreen(dmButton,
+                        () -> dev.rtmkrptn.modernchat.compat.Mc.setScreen(null)));
+                ctx.waitTicks(5);
+                ctx.runOnClient(mc -> {
+                    var screen = dev.rtmkrptn.modernchat.compat.Mc.screen();
+                    var text = (net.minecraft.client.gui.components.EditBox) screen.children().stream()
+                            .filter(w -> w instanceof net.minecraft.client.gui.components.EditBox).findFirst().orElseThrow();
+                    screen.setFocused(text);
+                    text.setValue("/msg ");
+                });
+                ctx.getInput().setCursorPos(0, 0);
+                ctx.waitTicks(15);
+                shot(ctx, "14-farm-button-" + look);
+                closeScreen(ctx);
+            });
         }
+    }
+
+    /** One of your own buttons, in the bar's list; returns its id. */
+    static String ownButton(String label, String icon, String text, boolean sendAtOnce) {
+        var b = dev.rtmkrptn.modernchat.module.input.CustomActions.create();
+        b.label = label;
+        b.icon = icon;
+        b.text = text;
+        b.send = sendAtOnce;
+        ModernChatConfig.get().knownActions.add(b.id);
+        dev.rtmkrptn.modernchat.module.input.CustomActions.save(b);
+        return b.id;
     }
 
     // ---- staging ----

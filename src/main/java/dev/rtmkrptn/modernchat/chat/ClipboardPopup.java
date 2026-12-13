@@ -162,7 +162,7 @@ public final class ClipboardPopup {
         double dt = lastNanos == 0 ? 0 : Math.min(0.1, (now - lastNanos) / 1e9);
         lastNanos = now;
         scrollTarget = Math.clamp(scrollTarget, 0, maxScroll());
-        scroll += (scrollTarget - scroll) * dev.rtmkrptn.modernchat.design.Motion.ease(dt, dev.rtmkrptn.modernchat.design.Motion.POPUP_SCROLL);
+        scroll += (scrollTarget - scroll) * dev.rtmkrptn.modernchat.design.motion.Motion.ease(dt, dev.rtmkrptn.modernchat.design.motion.Motion.POPUP_SCROLL);
         if (Math.abs(scrollTarget - scroll) < 0.3) scroll = scrollTarget;
 
         rounded(g, x, y, x + WIDTH, y + HEIGHT, BORDER);

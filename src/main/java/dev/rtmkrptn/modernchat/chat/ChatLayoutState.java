@@ -69,7 +69,7 @@ public final class ChatLayoutState {
         offsets = new int[n];
         offsets[0] = Design.current().bottomReserve();
         for (int k = 1; k < n; k++) {
-            offsets[k] = offsets[k - 1] + Design.current().gapBetween(lines.get(scroll + k - 1), lines.get(scroll + k));
+            offsets[k] = offsets[k - 1] + dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(scroll + k - 1), lines.get(scroll + k));
         }
     }
 
@@ -155,7 +155,7 @@ public final class ChatLayoutState {
 
     /** Height a line takes: its box and the gap above it, up to the older line. */
     public static int span(List<GuiMessage.Line> lines, int i, int lineHeight) {
-        return lineHeight + (i + 1 < lines.size() ? Design.current().gapBetween(lines.get(i), lines.get(i + 1)) : 0);
+        return lineHeight + (i + 1 < lines.size() ? dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(i), lines.get(i + 1)) : 0);
     }
 
     public static float contentHeight(List<GuiMessage.Line> lines, int lineHeight) {
@@ -231,7 +231,7 @@ public final class ChatLayoutState {
     /** Moves the pose so line k is drawn in its place; returns false if nothing was moved. */
     public static boolean push(ChatComponent.ChatGraphicsAccess target, int k, GuiMessage.Line line) {
         if (!Design.current().restyles()) return false;
-        int dx = Design.current().lineX(line);
+        int dx = dev.rtmkrptn.modernchat.module.feed.Feed.lineX(line);
         float dy = -offset(k);
         if (dx == 0 && dy == 0) return false;
         target.updatePose(translate(dx, dy));
@@ -239,7 +239,7 @@ public final class ChatLayoutState {
     }
 
     public static void pop(ChatComponent.ChatGraphicsAccess target, int k, GuiMessage.Line line) {
-        int dx = Design.current().lineX(line);
+        int dx = dev.rtmkrptn.modernchat.module.feed.Feed.lineX(line);
         float dy = -offset(k);
         target.updatePose(translate(-dx, -dy));
     }
@@ -267,7 +267,7 @@ public final class ChatLayoutState {
         int used = 0;
         int count = 0;
         for (int i = lines.size() - 1; i >= 0; i--) {
-            int h = lineHeight + (count > 0 ? Design.current().gapBetween(lines.get(i), lines.get(i + 1)) : 0);
+            int h = lineHeight + (count > 0 ? dev.rtmkrptn.modernchat.module.feed.Feed.gapBetween(lines.get(i), lines.get(i + 1)) : 0);
             if (used + h > area) break;
             used += h;
             count++;

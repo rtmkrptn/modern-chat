@@ -38,7 +38,7 @@ public abstract class GuiMessageMixin {
             index = 0)
     private FormattedText modernchat$textForLayout(FormattedText text) {
         if (!(text instanceof Component component)) return text;
-        Component laid = MediaLinks.withoutReplacedLinks(Design.current().forLayout(component), MediaLinks.refsIn(component));
+        Component laid = MediaLinks.withoutReplacedLinks(dev.rtmkrptn.modernchat.module.feed.Feed.forLayout(component), MediaLinks.refsIn(component));
         return dev.rtmkrptn.modernchat.emoji.ColorEmoji.apply(laid);
     }
 
@@ -48,14 +48,14 @@ public abstract class GuiMessageMixin {
                     target = "Lnet/minecraft/client/gui/components/ComponentRenderUtils;wrapComponents(Lnet/minecraft/network/chat/FormattedText;ILnet/minecraft/client/gui/Font;)Ljava/util/List;"),
             index = 1)
     private int modernchat$wrapWidth(int width) {
-        return Math.max(20, width - Design.current().wrapInset(content()));
+        return Math.max(20, width - dev.rtmkrptn.modernchat.module.feed.Feed.wrapInset(content()));
     }
 
     @ModifyReturnValue(method = "splitLines", at = @At("RETURN"))
     private List<FormattedCharSequence> modernchat$layout(List<FormattedCharSequence> lines, Font font, int maxWidth) {
         List<FormattedCharSequence> out = lines;
         // Lines are moved to their text start when drawn, so pictures sit at x=0 too.
-        out = MediaLinks.withSpacers(content(), out, maxWidth - Design.current().wrapInset(content()), 0);
+        out = MediaLinks.withSpacers(content(), out, maxWidth - dev.rtmkrptn.modernchat.module.feed.Feed.wrapInset(content()), 0);
 
         int max = 0;
         int firstWidth = 0;
@@ -74,11 +74,11 @@ public abstract class GuiMessageMixin {
         // that, it gets a row of its own, as in Telegram.
         boolean lastIsCard = out.getLast() instanceof MediaSpacer s && s.card();
         boolean lastIsPicture = out.getLast() instanceof MediaSpacer && !lastIsCard;
-        int time = Design.current().timeWidth(content());
-        int wrap = maxWidth - Design.current().wrapInset(content());
+        int time = dev.rtmkrptn.modernchat.module.feed.Feed.timeWidth(content());
+        int wrap = maxWidth - dev.rtmkrptn.modernchat.module.feed.Feed.wrapInset(content());
         // Under a link preview card the time gets its own row, so it never covers the card.
         boolean timeRow = time > 0 && !lastIsPicture
-                && (lastIsCard || lastWidth + Design.current().timeGap() + time > Math.max(wrap, max));
+                && (lastIsCard || lastWidth + dev.rtmkrptn.modernchat.module.feed.Feed.timeGap() + time > Math.max(wrap, max));
         if (timeRow) {
             out = new java.util.ArrayList<>(out);
             out.add(FormattedCharSequence.EMPTY);

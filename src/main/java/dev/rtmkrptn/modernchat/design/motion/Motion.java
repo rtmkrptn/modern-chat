@@ -1,8 +1,8 @@
-package dev.rtmkrptn.modernchat.design;
+package dev.rtmkrptn.modernchat.design.motion;
 
 /**
  * The clock every animation steps by, so they all move together, and the easing they share.
- * How fast each thing moves is up to the design system (see {@link MotionSpec}). Render thread only.
+ * How fast each thing moves is up to the design system (see {@link MotionNow}). Render thread only.
  */
 public final class Motion {
     /** Scrolling inside the emoji, GIF and clipboard popups (the same in every system). */

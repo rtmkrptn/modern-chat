@@ -1,6 +1,6 @@
 # Modern Chat
 
-Client-side Fabric mod for Minecraft 26.1, 26.2, 26.3 and 26.4. Adds pictures, GIFs, link previews, emoji, a clipboard history and chat styles. Works on any server.
+Client-side Fabric mod for Minecraft 26.1, 26.2, 26.3 and 26.4. Adds pictures, GIFs, link previews, emoji, a clipboard history, chat styles and an input bar you arrange yourself. Works on any server.
 
 Download: https://modrinth.com/mod/modernchat
 

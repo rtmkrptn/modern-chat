@@ -49,6 +49,11 @@ public final class MediaRef {
     int[] frameEnds = new int[0];
     long bytes;
 
+    /** Screen x (GUI units) of its left edge the last time open chat drew it; NaN if never. */
+    float shownX = Float.NaN;
+    /** The chat message last seen holding this media. Weak: chat may drop it. */
+    private java.lang.ref.WeakReference<net.minecraft.client.multiplayer.chat.GuiMessage> message;
+
     long animationStartMs;
     long lastDrawnMs;
     long animationDecisionFrame = -1;
@@ -64,6 +69,26 @@ public final class MediaRef {
     /** Whether another mod draws this media through a registered link scheme. */
     public boolean external() {
         return external != null;
+    }
+
+    /** Remembers where open chat draws it now: {@code x}, {@code y} under the current pose. */
+    public void noteShownAt(net.minecraft.client.gui.GuiGraphicsExtractor g, int x, int y) {
+        shownX = g.pose().transformPosition(x, y, new org.joml.Vector2f()).x;
+    }
+
+    /** Screen x (GUI units) of its left edge the last time open chat drew it, or NaN. */
+    /** Notes the chat message this media was just drawn in. */
+    public void noteMessage(net.minecraft.client.multiplayer.chat.GuiMessage holder) {
+        if (message == null || message.get() != holder) message = new java.lang.ref.WeakReference<>(holder);
+    }
+
+    /** The chat message last seen holding this media, if chat still has it. */
+    public net.minecraft.client.multiplayer.chat.@Nullable GuiMessage message() {
+        return message == null ? null : message.get();
+    }
+
+    public float shownX() {
+        return shownX;
     }
 
     /** Whether the link itself looks like a picture (by its address), rather than a page. */
@@ -138,6 +163,10 @@ public final class MediaRef {
     /** Where the current frame sits in the atlas. */
     public record Frame(Identifier texture, float u, float v, int frameWidth, int frameHeight,
                         int textureWidth, int textureHeight) {
+        /** The frame as a design system draws it. */
+        public dev.rtmkrptn.modernchat.element.Picture picture() {
+            return new dev.rtmkrptn.modernchat.element.Picture(texture, u, v, frameWidth, frameHeight, textureWidth, textureHeight);
+        }
     }
 
     /**
@@ -146,7 +175,6 @@ public final class MediaRef {
      */
     public @Nullable Frame currentFrame(int maxAnimating) {
         if (state != State.READY || texture == null) return null;
-        if (external != null && external.shownElsewhere(uri)) return null;
         long now = System.currentTimeMillis();
         lastDrawnMs = now;
         if (external != null) external.onDrawn(uri);
@@ -164,6 +192,30 @@ public final class MediaRef {
                 (index / columns) * frameHeight,
                 frameWidth, frameHeight, textureWidth, textureHeight);
     }
+
+    /**
+     * Another mod's media as the stage draws it outside the chat (see MediaStage): its texture as
+     * it is now; the mod is told it was drawn. Null without a texture.
+     */
+    public @Nullable Frame stageFrame() {
+        if (state != State.READY || texture == null) return null;
+        lastDrawnMs = System.currentTimeMillis();
+        if (external != null) external.onDrawn(uri);
+        return new Frame(texture, 0, 0, frameWidth, frameHeight, textureWidth, textureHeight);
+    }
+
+    /** This media as an element: its shape, framing and what its mod shows over it now. */
+    public dev.rtmkrptn.modernchat.element.Media element() {
+        if (external == null) return animated() ? ANIMATED : dev.rtmkrptn.modernchat.element.Media.PLAIN;
+        return new dev.rtmkrptn.modernchat.element.Media(external.shape(uri),
+                external.bare(uri) ? dev.rtmkrptn.modernchat.element.Media.Framing.BARE
+                        : dev.rtmkrptn.modernchat.element.Media.Framing.IN_SURFACE,
+                external.overlays(uri));
+    }
+
+    private static final dev.rtmkrptn.modernchat.element.Media ANIMATED = new dev.rtmkrptn.modernchat.element.Media(
+            dev.rtmkrptn.modernchat.element.Media.Shape.RECT, dev.rtmkrptn.modernchat.element.Media.Framing.IN_SURFACE,
+            java.util.List.of(new dev.rtmkrptn.modernchat.element.Media.Animated()));
 
     /** Index of the frame to show at {@code nowMs}. */
     int frameAt(long nowMs) {

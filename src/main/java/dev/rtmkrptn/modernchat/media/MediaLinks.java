@@ -326,6 +326,9 @@ public final class MediaLinks {
         return out;
     }
 
+    /** The place held for loading media whose size is not known yet. */
+    private static final int UNKNOWN_WIDTH = 64, UNKNOWN_HEIGHT = 48;
+
     /**
      * Appends spacer lines for each visible image in the message. {@code maxWidth} is the chat's
      * text width; images wider than it are shrunk to fit.
@@ -357,8 +360,10 @@ public final class MediaLinks {
                 }
                 continue;
             }
-            int w = loading ? 64 : ref.displayWidth();
-            int h = loading ? 48 : ref.displayHeight();
+            // Loading: the size it will have when that is known already, else a guess.
+            boolean sized = ref.displayWidth() > 0 && ref.displayHeight() > 0;
+            int w = loading && !sized ? UNKNOWN_WIDTH : ref.displayWidth();
+            int h = loading && !sized ? UNKNOWN_HEIGHT : ref.displayHeight();
             if (maxWidth > 0 && w > maxWidth) {
                 h = Math.max(1, Math.round(h * (maxWidth / (float) w)));
                 w = maxWidth;
@@ -368,6 +373,30 @@ public final class MediaLinks {
             for (int i = 0; i < bands; i++) out.add(new MediaSpacer(ref, i, x, w, h, link, false, maxWidth));
         }
         return out == null ? lines : out;
+    }
+
+    /**
+     * Whether a message's {@code body} (its words, without the sender's name) is nothing but one
+     * picture or video: its link gives way to it (it has loaded or is loading) and no words are
+     * left around it. A web page's card is not a picture.
+     */
+    public static boolean alone(Component message, Component body) {
+        List<MediaRef> refs = refsIn(message);
+        if (refs.size() != 1) return false;
+        MediaRef ref = refs.get(0);
+        if (!ref.replacesLinkText() || ref.fromPage()) return false;
+        return withoutReplacedLinks(body, refs).getString().isBlank();
+    }
+
+    /** Whether the message links media that its mod shows bare (ChatMediaSources.Source#bare). */
+    public static boolean bare(Component message) {
+        return dev.rtmkrptn.modernchat.compat.Mc.visit(message, (style, piece) -> {
+            if (style.getClickEvent() instanceof ClickEvent.OpenUrl(URI uri)) {
+                var source = dev.rtmkrptn.modernchat.api.ChatMediaSources.get(uri);
+                if (source != null && source.bare(uri)) return Optional.of(Boolean.TRUE);
+            }
+            return Optional.<Boolean>empty();
+        }, Style.EMPTY).isPresent();
     }
 
     private static boolean blank(FormattedCharSequence line) {

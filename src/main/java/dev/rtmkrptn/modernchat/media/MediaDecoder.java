@@ -193,9 +193,8 @@ public final class MediaDecoder {
      * memory cap with every frame.
      */
     private static Size displaySize(int w, int h, ModernChatConfig config, boolean animated, int frames) {
-        double f = Math.min(1.0, Math.min(config.maxImageWidth / (double) w, config.maxImageHeight / (double) h));
-        int dw = Math.max(1, (int) Math.round(w * f));
-        int dh = Math.max(1, (int) Math.round(h * f));
+        InChat fitted = inChat(w, h);
+        int dw = fitted.width(), dh = fitted.height();
         int screen = Math.clamp(screenScale(), 1, 4);
         int want = switch (config.mediaQuality == null ? "normal" : config.mediaQuality) {
             case "low" -> 1;
@@ -208,6 +207,17 @@ public final class MediaDecoder {
             while (scale > 1 && !gifFits(dw * scale, dh * scale, frames)) scale--;
         }
         return new Size(dw, dh, scale, dw * scale, dh * scale);
+    }
+
+    /** A picture's size in chat, in GUI units. */
+    public record InChat(int width, int height) {
+    }
+
+    /** The size in chat of a picture {@code w} by {@code h} pixels: fitted into the box, never enlarged. */
+    public static InChat inChat(int w, int h) {
+        ModernChatConfig config = ModernChatConfig.get();
+        double f = Math.min(1.0, Math.min(config.maxImageWidth / (double) w, config.maxImageHeight / (double) h));
+        return new InChat(Math.max(1, (int) Math.round(w * f)), Math.max(1, (int) Math.round(h * f)));
     }
 
     private static boolean gifFits(int fw, int fh, int frames) {

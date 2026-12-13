@@ -124,6 +124,7 @@ public abstract class ChatLineConsumerMixin {
         }
         boolean hovered = original.call(access, y, alpha, content);
         if (content instanceof MediaSpacer spacer) {
+            if (spacer.ref().external()) spacer.ref().noteMessage(line.parent());
             if (!dev.rtmkrptn.modernchat.chat.view.ChatView.driving()) {
                 ChatMediaRenderer.drawBand(spacer, y, alpha, line.parent().content());
             } else if (spacer.band() == 0) {
@@ -131,7 +132,7 @@ public abstract class ChatLineConsumerMixin {
                 ChatMediaRenderer.drawWhole(spacer, y, alpha, line.parent().content());
             }
         }
-        if (Design.current().restyles()) Design.current().drawLineExtras(line, y, alpha);
+        if (Design.current().restyles()) dev.rtmkrptn.modernchat.module.feed.Feed.drawLineExtras(line, y, alpha);
         return hovered;
     }
 }

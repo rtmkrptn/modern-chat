@@ -46,6 +46,8 @@ public final class EmojiPopup {
     private static final int GRID_H = 7 * CELL;
     public static final int WIDTH = PAD * 2 + GRID_W;
     public static final int HEIGHT = PAD + SWITCH_H + Space.M + SEARCH_H + Space.M + GRID_H + Space.M + TAB_H + PAD;
+    /** Height of the picker that only picks emoji: it has no Emoji / GIFs switch. */
+    public static final int EMOJI_ONLY_HEIGHT = HEIGHT - SWITCH_H - Space.M;
     private static final int RECENT_MAX = 18;
     private static final int GIF_GAP = 2;
     private static final int GIF_COL_W = (GRID_W - GIF_GAP) / 2;
@@ -98,7 +100,9 @@ public final class EmojiPopup {
     /** Called with the emoji picked; the popup stays open. */
     private final Consumer<ColorEmoji.Entry> onPick;
     private final Consumer<GifSearch.Gif> onGif;
-    private Mode mode = lastMode;
+    private Mode mode;
+    /** Picks only emoji (a button's icon): no Emoji / GIFs switch, and the GIF page never opens. */
+    private final boolean emojiOnly;
     private String emojiQuery;
     private boolean switching;
     private List<Section> sections = List.of();
@@ -111,6 +115,19 @@ public final class EmojiPopup {
 
     public EmojiPopup(Font font, int x, int y, String query, Consumer<ColorEmoji.Entry> onPick,
                       Consumer<GifSearch.Gif> onGif) {
+        this(font, x, y, query, onPick, onGif, false);
+    }
+
+    /** A picker of emoji alone, {@link #EMOJI_ONLY_HEIGHT} high. */
+    public static EmojiPopup emojiOnly(Font font, int x, int y, Consumer<ColorEmoji.Entry> onPick) {
+        return new EmojiPopup(font, x, y, "", onPick, gif -> {
+        }, true);
+    }
+
+    private EmojiPopup(Font font, int x, int y, String query, Consumer<ColorEmoji.Entry> onPick,
+                       Consumer<GifSearch.Gif> onGif, boolean emojiOnly) {
+        this.emojiOnly = emojiOnly;
+        this.mode = emojiOnly ? Mode.EMOJI : lastMode;
         this.font = font;
         this.x = x;
         this.y = y;
@@ -163,11 +180,11 @@ public final class EmojiPopup {
     }
 
     public boolean contains(double mx, double my) {
-        return mx >= x && mx < x + WIDTH && my >= y && my < y + HEIGHT;
+        return mx >= x && mx < x + WIDTH && my >= y && my < y + height();
     }
 
     public void setMode(Mode m) {
-        if (m == mode) return;
+        if (m == mode || emojiOnly) return;
         mode = m;
         lastMode = m;
         switching = true;
@@ -180,7 +197,11 @@ public final class EmojiPopup {
     }
 
     private int searchTop() {
-        return y + PAD + SWITCH_H + Space.M;
+        return y + PAD + (emojiOnly ? 0 : SWITCH_H + Space.M);
+    }
+
+    private int height() {
+        return emojiOnly ? EMOJI_ONLY_HEIGHT : HEIGHT;
     }
 
     private int gridTop() {
@@ -193,7 +214,7 @@ public final class EmojiPopup {
     }
 
     private int bottomRowTop() {
-        return y + HEIGHT - PAD - TAB_H;
+        return y + height() - PAD - TAB_H;
     }
 
     private void queryChanged(String value) {
@@ -328,19 +349,19 @@ public final class EmojiPopup {
         double dt = lastNanos == 0 ? 0 : Math.min(0.1, (now - lastNanos) / 1e9);
         lastNanos = now;
         scrollTarget = Math.clamp(scrollTarget, 0, maxScroll());
-        scroll += (scrollTarget - scroll) * dev.rtmkrptn.modernchat.design.Motion.ease(dt, dev.rtmkrptn.modernchat.design.Motion.POPUP_SCROLL);
+        scroll += (scrollTarget - scroll) * dev.rtmkrptn.modernchat.design.motion.Motion.ease(dt, dev.rtmkrptn.modernchat.design.motion.Motion.POPUP_SCROLL);
         if (Math.abs(scrollTarget - scroll) < 0.3) scroll = scrollTarget;
 
-        rounded(g, x, y, x + WIDTH, y + HEIGHT, BORDER);
-        rounded(g, x + 1, y + 1, x + WIDTH - 1, y + HEIGHT - 1, PANEL);
+        rounded(g, x, y, x + WIDTH, y + height(), BORDER);
+        rounded(g, x + 1, y + 1, x + WIDTH - 1, y + height() - 1, PANEL);
 
         // Emoji / GIFs switch.
         int sx0 = x + PAD;
         int sy0 = y + PAD;
         int half = GRID_W / 2;
-        rounded(g, sx0, sy0, sx0 + GRID_W, sy0 + SWITCH_H, FIELD);
+        if (!emojiOnly) rounded(g, sx0, sy0, sx0 + GRID_W, sy0 + SWITCH_H, FIELD);
         String[] labels = {dev.rtmkrptn.modernchat.Lang.t("emoji.tab.emoji"), dev.rtmkrptn.modernchat.Lang.t("emoji.tab.gifs")};
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < (emojiOnly ? 0 : 2); i++) {
             int tx = sx0 + i * half;
             boolean active = mode.ordinal() == i;
             boolean hover = mx >= tx && mx < tx + half && my >= sy0 && my < sy0 + SWITCH_H;
@@ -370,7 +391,7 @@ public final class EmojiPopup {
             renderEmoji(g, mx, my, gx, gy);
         } else {
             renderGifs(g, mx, my, gx, gy);
-            g.text(font, GIPHY_ATTRIBUTION, gx + (GRID_W - font.width(GIPHY_ATTRIBUTION)) / 2, y + HEIGHT - PAD - 8, MUTED, false);
+            g.text(font, GIPHY_ATTRIBUTION, gx + (GRID_W - font.width(GIPHY_ATTRIBUTION)) / 2, y + height() - PAD - 8, MUTED, false);
         }
 
         // Slim scroll bar in the right padding.
@@ -539,7 +560,7 @@ public final class EmojiPopup {
         if (!contains(mx, my)) return false;
         int gx = x + PAD;
         int sy0 = y + PAD;
-        if (my >= sy0 && my < sy0 + SWITCH_H) {
+        if (!emojiOnly && my >= sy0 && my < sy0 + SWITCH_H) {
             setMode(mx < gx + GRID_W / 2 ? Mode.EMOJI : Mode.GIFS);
             return true;
         }

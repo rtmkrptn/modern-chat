@@ -86,6 +86,26 @@ public final class Mc {
         //#endif
     }
 
+    // ---- keys: 26.3 renamed the keyboard key type and reads keys without the window
+
+    /** The keyboard key with GLFW code {@code key}. */
+    public static com.mojang.blaze3d.platform.InputConstants.Key keyboardKey(int key) {
+        //#if MC>=26.3
+        return com.mojang.blaze3d.platform.InputConstants.Type.KEYBOARD.getOrCreate(key);
+        //#else
+        //$$ return com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(key);
+        //#endif
+    }
+
+    /** Whether the keyboard key with GLFW code {@code key} is held down now. */
+    public static boolean isKeyDown(int key) {
+        //#if MC>=26.3
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(key);
+        //#else
+        //$$ return com.mojang.blaze3d.platform.InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), key);
+        //#endif
+    }
+
     // ---- drawing: the textured pipeline's type changed in 26.3 and again in 26.4
 
     /** The pipeline for drawing a texture in the GUI, as {@code GuiGraphicsExtractor.blit} takes it. */

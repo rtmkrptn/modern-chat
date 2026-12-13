@@ -55,6 +55,11 @@ public final class MediaRegistry {
         return ref;
     }
 
+    /** The media for {@code uri} if chat has seen it, without registering it. */
+    public static @Nullable MediaRef find(URI uri) {
+        return BY_URL.get(uri.toString());
+    }
+
     public static @Nullable MediaRef get(int id) {
         return BY_ID.get(id);
     }
@@ -91,7 +96,13 @@ public final class MediaRegistry {
         Minecraft mc = Minecraft.getInstance();
         WORKERS.execute(() -> {
             try {
-                MediaFetcher.Fetched fetched = MediaFetcher.fetch(ref.uri);
+                // The picture's size is in its first bytes: its place takes that size long
+                // before the rest has arrived.
+                MediaFetcher.Fetched fetched = MediaFetcher.fetch(ref.uri, (w, h) -> mc.execute(() -> {
+                    if (BY_ID.get(ref.id) != ref || ref.state != MediaRef.State.LOADING) return;
+                    MediaDecoder.InChat size = MediaDecoder.inChat(w, h);
+                    holdPlace(ref, size.width(), size.height());
+                }));
                 MediaDecoder.Decoded decoded = fetched.bytes() == null ? null : MediaDecoder.decode(fetched.bytes(), fetched.format());
                 mc.execute(() -> {
                     if (decoded == null) uploadTextOnly(ref, fetched.page());
@@ -114,6 +125,11 @@ public final class MediaRegistry {
     private static void loadExternal(MediaRef ref) {
         ref.state = MediaRef.State.LOADING;
         ref.error = null;
+        var size = ref.external.size(ref.uri);
+        if (size != null) {
+            ref.displayWidth = size.width();
+            ref.displayHeight = size.height();
+        }
         ModernChatClient.refreshChatLayout();
         ref.external.load(ref.uri, new dev.rtmkrptn.modernchat.api.ChatMediaSources.Loading() {
             @Override
@@ -146,6 +162,14 @@ public final class MediaRegistry {
                 fail(ref, reason);
             }
         });
+    }
+
+    /** Loading media takes the size it will have, so nothing moves when it arrives. */
+    private static void holdPlace(MediaRef ref, int width, int height) {
+        if (ref.displayWidth == width && ref.displayHeight == height) return;
+        ref.displayWidth = width;
+        ref.displayHeight = height;
+        ModernChatClient.refreshChatLayout();
     }
 
     private static void fail(MediaRef ref, String reason) {

@@ -126,6 +126,22 @@ public final class ModernChatConfig {
     /** Extra or overriding shortcodes, without colons: {"shrug": "¯\\_(ツ)_/¯"}. */
     public Map<String, String> customEmoji = new LinkedHashMap<>();
 
+    // ---- input bar --------------------------------------------------------------------------
+    /**
+     * The buttons in the input bar, left to right, by action id. Null: as Modern Chat and other
+     * mods suggest. The rest wait in the shade behind "more".
+     */
+    public @org.jspecify.annotations.Nullable List<String> inputBar;
+    /** Action ids the player has had the chance to arrange: a new mod's button that asks for the bar goes there once. */
+    public List<String> knownActions = new ArrayList<>();
+    /**
+     * Shortcuts in open chat by action id, as "primary+alt+shift+key" (key: the game's key code).
+     * An empty value means none; a missing one, the action's default.
+     */
+    public Map<String, String> chatShortcuts = new LinkedHashMap<>();
+    /** The player's own buttons. */
+    public List<CustomButton> customButtons = new ArrayList<>();
+
     // ---- clipboard --------------------------------------------------------------------------
     public int clipboardHistorySize = 50;
     /**
@@ -239,6 +255,10 @@ public final class ModernChatConfig {
     private ModernChatConfig sanitized() {
         ModernChatConfig d = new ModernChatConfig();
         if (customEmoji == null) customEmoji = new LinkedHashMap<>();
+        if (knownActions == null) knownActions = new ArrayList<>();
+        if (chatShortcuts == null) chatShortcuts = new LinkedHashMap<>();
+        if (customButtons == null) customButtons = new ArrayList<>();
+        customButtons.removeIf(b -> b == null || b.id == null || !b.id.startsWith("custom:"));
         if (coordsFormat == null || coordsFormat.isBlank()) coordsFormat = d.coordsFormat;
         maxDownloadBytes = clamp(maxDownloadBytes, 1024, 64 * 1024 * 1024);
         maxSourcePixels = clamp(maxSourcePixels, 1, 8192 * 8192);

@@ -46,7 +46,6 @@ import java.util.UUID;
  * hover and click lookups then follow.
  */
 public final class ChatMessages {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     /** Vanilla keys for game events (joins, deaths, advancements, command replies). */
     private static final List<String> SERVICE_KEYS = List.of(
             "multiplayer.player.", "death.", "chat.type.advancement.", "commands.");
@@ -60,9 +59,10 @@ public final class ChatMessages {
      * @param stacked the previous message was from the same player, moments ago: this one joins
      *                that one's card (or run of bubbles), without its own head and name
      * @param group   the card this message is part of; {@code index} is its place in it
+     * @param bare    its media is shown bare (see ChatMediaSources.Source#bare): no surface, no run
      */
     public record Meta(@Nullable UUID sender, @Nullable String senderName, int accent, long receivedMs, boolean stacked,
-                       Group group, int index, Kind kind, boolean sameMinuteAsAbove) {
+                       Group group, int index, Kind kind, boolean sameMinuteAsAbove, boolean bare) {
         public boolean headed() {
             return sender != null;
         }
@@ -100,6 +100,10 @@ public final class ChatMessages {
         }
 
         /** Width of the first message's first line. */
+        public long startMs() {
+            return startMs;
+        }
+
         public int firstLineWidth() {
             return firstLineWidth;
         }
@@ -129,12 +133,23 @@ public final class ChatMessages {
     private static final Map<Component, Meta> META = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static final Map<GuiMessage, Layout> LAYOUT = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static @Nullable Meta last;
+    /**
+     * Counts joins to a world or server. A run never spans two: what was said before leaving
+     * stays apart from what is said after coming back, however soon.
+     */
+    private static int session;
+
+    /** A world or server was joined: the next message starts a run of its own. */
+    public static void newSession() {
+        session++;
+        last = null;
+    }
 
     private ChatMessages() {
     }
 
     private static String format(long ms) {
-        return LocalTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault()).format(TIME);
+        return dev.rtmkrptn.modernchat.element.Timing.format(ms);
     }
 
     /** Whether the chat style restyles messages (Modern, Messenger; not Classic). */
@@ -179,7 +194,7 @@ public final class ChatMessages {
             }
         }
         Kind kind = service ? Kind.SERVICE : Kind.PLAIN;
-        return new Restyled(message, new Meta(null, null, 0, now, false, new Group(), 0, kind, false));
+        return new Restyled(message, new Meta(null, null, 0, now, false, new Group(), 0, kind, false, false));
     }
 
     /**
@@ -201,8 +216,10 @@ public final class ChatMessages {
                 || plainName.equalsIgnoreCase(player.getGameProfile().name()));
         Kind kind = own ? Kind.OWN : Kind.INCOMING;
         long window = ModernChatConfig.get().groupWindowSeconds * 1000L;
+        // Bare media (a round video) stands alone: it neither joins a run nor lets one join it.
+        boolean bare = dev.rtmkrptn.modernchat.media.MediaLinks.bare(body);
         boolean stacked = window > 0 && sender != null && previous != null && sender.equals(previous.sender())
-                && now - previous.receivedMs() <= window;
+                && now - previous.receivedMs() <= window && !bare && !previous.bare();
         Group group = stacked ? previous.group() : new Group();
         int index = stacked ? previous.index() + 1 : 0;
         if (stacked) group.size = index + 1;
@@ -213,7 +230,7 @@ public final class ChatMessages {
                 .append(body);
         // In a run, a bubble whose minute matches the one above leaves its time out.
         boolean sameMinute = stacked && previous.time().equals(format(now));
-        return new Restyled(out, new Meta(sender, plainName, accent, now, stacked, group, index, kind, sameMinute));
+        return new Restyled(out, new Meta(sender, plainName, accent, now, stacked, group, index, kind, sameMinute, bare));
     }
 
     private static boolean isService(Component message) {
@@ -225,7 +242,7 @@ public final class ChatMessages {
     }
 
     /** A message as it arrived, before Modern Chat restyled it, and when. */
-    private record Original(Component message, long receivedMs) {
+    private record Original(Component message, long receivedMs, int session) {
     }
 
     private static final Map<Component, Original> ORIGINAL = new com.google.common.collect.MapMaker().weakKeys().makeMap();
@@ -236,7 +253,7 @@ public final class ChatMessages {
      */
     public static void remember(Component finalContent, Meta meta, Component original) {
         META.put(finalContent, meta);
-        ORIGINAL.put(finalContent, new Original(original, meta.receivedMs()));
+        ORIGINAL.put(finalContent, new Original(original, meta.receivedMs(), session));
     }
 
     /**
@@ -248,6 +265,7 @@ public final class ChatMessages {
         List<GuiMessage> all = ((dev.rtmkrptn.modernchat.mixin.ChatComponentAccessor) dev.rtmkrptn.modernchat.compat.Mc.chat())
                 .modernchat$allMessages();
         Meta previous = null;
+        int previousSession = session;
         for (int i = all.size() - 1; i >= 0; i--) { // oldest first, so runs join as they did
             GuiMessage message = all.get(i);
             Original original = ORIGINAL.get(message.content());
@@ -255,9 +273,13 @@ public final class ChatMessages {
                 previous = META.get(message.content());
                 continue;
             }
+            // Nor across a rejoin.
+            if (original.session() != previousSession) previous = null;
             Restyled restyled = restyle(original.message(), original.receivedMs(), previous);
             Component out = dev.rtmkrptn.modernchat.media.MediaLinks.decorateIncoming(restyled.content());
-            remember(out, restyled.meta(), original.message());
+            META.put(out, restyled.meta());
+            ORIGINAL.put(out, original);
+            previousSession = original.session();
             all.set(i, new GuiMessage(message.addedTime(), out, message.signature(), message.source(), message.tag()));
             previous = restyled.meta();
         }
@@ -325,7 +347,7 @@ public final class ChatMessages {
 
     public static void rememberLayout(GuiMessage message, FormattedCharSequence first, int firstWidth, int maxWidth,
                                       int lastWidth, boolean lastIsPicture, boolean timeRow) {
-        int content = Design.current().contentWidth(message.content(), maxWidth, lastWidth, lastIsPicture, timeRow);
+        int content = dev.rtmkrptn.modernchat.module.feed.Feed.contentWidth(message.content(), maxWidth, lastWidth, lastIsPicture, timeRow);
         LAYOUT.put(message, new Layout(first, firstWidth, maxWidth, content));
         Meta meta = META.get(message.content());
         if (meta != null) {

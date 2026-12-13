@@ -1,6 +1,6 @@
 package dev.rtmkrptn.modernchat.design.component;
 
-import dev.rtmkrptn.modernchat.chat.ChatMessages;
+import dev.rtmkrptn.modernchat.element.Sender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
@@ -13,15 +13,15 @@ public final class Head {
     private Head() {
     }
 
-    public static void draw(GuiGraphicsExtractor g, ChatMessages.Meta meta, int x, int y, int size, float alpha) {
+    public static void draw(GuiGraphicsExtractor g, Sender sender, int x, int y, int size, float alpha) {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
-        PlayerInfo info = connection == null || meta.sender() == null ? null : connection.getPlayerInfo(meta.sender());
+        PlayerInfo info = connection == null || sender.id() == null ? null : connection.getPlayerInfo(sender.id());
         // Known only by name (a server's chat format): the tab list may still have them.
-        if (info == null && connection != null && meta.senderName() != null) info = connection.getPlayerInfoIgnoreCase(meta.senderName());
+        if (info == null && connection != null && sender.name() != null) info = connection.getPlayerInfoIgnoreCase(sender.name());
         if (info != null) {
             PlayerFaceExtractor.extractRenderState(g, info.getSkin(), x, y, size, ARGB.white(alpha));
         } else {
-            g.fill(x, y, x + size, y + size, ARGB.color(Math.round(alpha * 255), meta.accent()));
+            g.fill(x, y, x + size, y + size, ARGB.color(Opacity.toByte(alpha), sender.accent()));
         }
     }
 }

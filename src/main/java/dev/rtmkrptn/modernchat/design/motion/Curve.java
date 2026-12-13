@@ -1,4 +1,4 @@
-package dev.rtmkrptn.modernchat.design;
+package dev.rtmkrptn.modernchat.design.motion;
 
 /**
  * How an animated value moves toward its target.

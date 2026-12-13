@@ -52,7 +52,7 @@ public final class SmoothScroll {
         lastNanos = now;
         target = Math.clamp(target, 0, Math.max(0, max));
         current = Math.clamp(current, 0, Math.max(0, max));
-        current += (target - current) * dev.rtmkrptn.modernchat.design.Motion.ease(dt, Design.current().motion().scroll());
+        current += (target - current) * dev.rtmkrptn.modernchat.design.motion.Motion.ease(dt, Design.current().motion().scroll());
         if (Math.abs(target - current) < 0.2) current = target;
     }
 }

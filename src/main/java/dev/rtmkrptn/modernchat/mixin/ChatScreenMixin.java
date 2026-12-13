@@ -8,7 +8,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.rtmkrptn.modernchat.ModernChatClient;
-import dev.rtmkrptn.modernchat.chat.ChatIconButton;
+import dev.rtmkrptn.modernchat.module.input.BuiltInActions;
+import dev.rtmkrptn.modernchat.module.input.InputBar;
 import dev.rtmkrptn.modernchat.chat.ChatIcons;
 import dev.rtmkrptn.modernchat.chat.ChatMessages;
 import dev.rtmkrptn.modernchat.OutgoingMessage;
@@ -55,11 +56,9 @@ import java.util.List;
  * </ul>
  */
 @Mixin(ChatScreen.class)
-public abstract class ChatScreenMixin extends Screen {
+public abstract class ChatScreenMixin extends Screen implements InputBar.Holder {
     @Unique
     private static final int ROW_HEIGHT = 12;
-    @Unique
-    private static final int TOOLBAR_HEIGHT = 16;
 
     @Shadow
     protected EditBox input;
@@ -85,6 +84,14 @@ public abstract class ChatScreenMixin extends Screen {
     private dev.rtmkrptn.modernchat.chat.@Nullable ClipboardPopup modernchat$clip;
     @Unique
     private int modernchat$clipCenterX;
+    /** The input bar's buttons and the shade behind "more". */
+    @Unique
+    private @Nullable InputBar modernchat$bar;
+
+    @Override
+    public @Nullable InputBar modernchat$inputBar() {
+        return modernchat$bar;
+    }
 
     protected ChatScreenMixin(Component title) {
         super(title);
@@ -99,78 +106,53 @@ public abstract class ChatScreenMixin extends Screen {
         dev.rtmkrptn.modernchat.emoji.ColorEmoji.markInput(input);
         input.addFormatter((text, offset) -> input.getValue().startsWith("/") ? null
                 : dev.rtmkrptn.modernchat.emoji.ColorEmoji.formatInput(text, this.font));
-        Minecraft mc = this.minecraft;
-        boolean coordsAllowed = CoordinateShare.allowed(mc);
-        String coordsTip = dev.rtmkrptn.modernchat.Lang.t(coordsAllowed ? "toolbar.coords.tip" : "toolbar.coords.hidden");
         String reopenQuery = modernchat$emoji != null ? modernchat$emoji.query() : null;
         if (modernchat$emoji != null) modernchat$emoji.close();
         modernchat$emoji = null;
         boolean reopenClip = modernchat$clip != null || ModernChatClient.consumeOpenClipboardRequest();
         if (modernchat$clip != null) modernchat$clip.close();
         modernchat$clip = null;
-        Runnable emoji = () -> modernchat$toggleEmoji(null);
-        Runnable clipboard = this::modernchat$toggleClip;
-        Runnable coords = () -> {
-            String text = CoordinateShare.format(mc);
-            if (text != null) {
-                input.insertText(text);
-                setFocused(input);
-            }
-        };
-        Runnable settings = () -> dev.rtmkrptn.modernchat.compat.Mc.setScreen(new SettingsScreen(() -> ModernChatClient.reopenChat(mc, input.getValue())));
-
-        if (Design.current().ownChrome()) {
-            // Icons inside the input bar, right-aligned; the text box gives them room.
-            // Bar: x 2..width-2, y height-16..height-2 (see modernchat$inputBar). Icons sit S inside
-            // its right edge; text starts M inside its left edge. The bar's inside (inside its 1px
-            // border) is rows height-15..height-3; a text row is 8 tall with its shadow, so it
-            // starts at height-13 to leave 2px above and below.
-            int size = 14;
-            int y = this.height - 15;
-            int x = this.width - 2 - Space.S - size;
-            addRenderableWidget(new ChatIconButton(x, y, size, 12, ChatIcons.Icon.SETTINGS, dev.rtmkrptn.modernchat.Lang.t("toolbar.settings"), dev.rtmkrptn.modernchat.Lang.t("toolbar.settings.tip"), b -> settings.run()));
-            x -= size;
-            ChatIconButton pin = addRenderableWidget(new ChatIconButton(x, y, size, 12, ChatIcons.Icon.COORDS, dev.rtmkrptn.modernchat.Lang.t("toolbar.coords"), coordsTip, b -> coords.run()));
-            pin.active = coordsAllowed;
-            x -= size;
-            addRenderableWidget(new ChatIconButton(x, y, size, 12, ChatIcons.Icon.CLIPBOARD, dev.rtmkrptn.modernchat.Lang.t("toolbar.clipboard"), dev.rtmkrptn.modernchat.Lang.t("toolbar.clipboard.tip"), b -> clipboard.run()));
-            modernchat$clipCenterX = x + size / 2;
-            x -= size;
-            addRenderableWidget(new ChatIconButton(x, y, size, 12, ChatIcons.Icon.EMOJI, dev.rtmkrptn.modernchat.Lang.t("toolbar.emoji"), dev.rtmkrptn.modernchat.Lang.t("toolbar.emoji.tip"), b -> emoji.run()));
-            input.setX(2 + Space.M);
-            input.setY(this.height - 13);
-            input.setWidth(x - Space.M - input.getX());
-            modernchat$emojiCenterX = x + size / 2;
-            modernchat$emojiBottom = this.height - 16 - Space.S;
-            modernchat$reopenEmoji(reopenQuery);
-            if (reopenClip) modernchat$toggleClip();
-            return;
-        }
-
-        int y = this.height - 14 - TOOLBAR_HEIGHT - 2;
-        int right = this.width - 2;
-        right = modernchat$button(right, y, dev.rtmkrptn.modernchat.Lang.t("toolbar.settings"), dev.rtmkrptn.modernchat.Lang.t("toolbar.settings.tip"), b -> settings.run());
-        Button coordsButton = modernchat$buttonRef(right, y, dev.rtmkrptn.modernchat.Lang.t("toolbar.coords"), coordsTip, b -> coords.run());
-        coordsButton.active = coordsAllowed;
-        right = coordsButton.getX() - 2;
-        Button clipButton = modernchat$buttonRef(right, y, dev.rtmkrptn.modernchat.Lang.t("toolbar.clipboard"), dev.rtmkrptn.modernchat.Lang.t("toolbar.clipboard.tip"), b -> clipboard.run());
-        modernchat$clipCenterX = clipButton.getX() + clipButton.getWidth() / 2;
-        right = clipButton.getX() - 2;
-        Button emojiButton = modernchat$buttonRef(right, y, dev.rtmkrptn.modernchat.Lang.t("toolbar.emoji"), dev.rtmkrptn.modernchat.Lang.t("toolbar.emoji.tip"), b -> emoji.run());
-        modernchat$emojiCenterX = emojiButton.getX() + emojiButton.getWidth() / 2;
-        modernchat$emojiBottom = y - 2;
+        if (modernchat$bar == null) modernchat$bar = new InputBar(modernchat$chatSide());
+        modernchat$bar.build();
+        modernchat$emojiBottom = modernchat$bar.popupBottom();
         modernchat$reopenEmoji(reopenQuery);
-        if (reopenClip) modernchat$toggleClip();
+        if (reopenClip) modernchat$toggleClip(modernchat$bar.anchorOf(BuiltInActions.CLIPBOARD));
+    }
+
+    /** What the input bar may do with this chat screen. */
+    @Unique
+    private InputBar.Chat modernchat$chatSide() {
+        Minecraft mc = this.minecraft;
+        return new InputBar.Chat(() -> input, this.font, () -> this.width, () -> this.height,
+                x -> modernchat$toggleEmoji(null, x), this::modernchat$toggleClip,
+                () -> dev.rtmkrptn.modernchat.compat.Mc.setScreen(new SettingsScreen(() -> ModernChatClient.reopenChat(mc, input.getValue()))),
+                () -> {
+                    if (modernchat$emoji != null) modernchat$closeEmoji();
+                    if (modernchat$clip != null) modernchat$closeClip();
+                },
+                text -> {
+                    // Sent like typed text; a draft in the box stays, so chat stays open for it.
+                    boolean draft = !input.getValue().isBlank();
+                    ((ChatScreen) (Object) this).handleChatInput(text, true);
+                    if (!draft) dev.rtmkrptn.modernchat.compat.Mc.setScreen(null);
+                },
+                this::addRenderableWidget, this::removeWidget,
+                make -> {
+                    String value = input.getValue();
+                    dev.rtmkrptn.modernchat.compat.Mc.setScreen(make.apply(() -> ModernChatClient.reopenChat(mc, value)));
+                });
     }
 
     /** Opens or closes the clipboard popup above its button; it takes the emoji picker's place. */
     @Unique
-    private void modernchat$toggleClip() {
+    private void modernchat$toggleClip(int anchorX) {
         if (modernchat$clip != null) {
             modernchat$closeClip();
             return;
         }
         if (modernchat$emoji != null) modernchat$closeEmoji();
+        if (modernchat$bar != null) modernchat$bar.closeShade();
+        modernchat$clipCenterX = anchorX;
         int w = dev.rtmkrptn.modernchat.chat.ClipboardPopup.WIDTH;
         int x = Math.max(2, Math.min(modernchat$clipCenterX - w / 2, this.width - 2 - w));
         int y = Math.max(2, modernchat$emojiBottom - dev.rtmkrptn.modernchat.chat.ClipboardPopup.HEIGHT);
@@ -193,16 +175,20 @@ public abstract class ChatScreenMixin extends Screen {
     /** After a resize (init runs again), or when asked to open with the chat. */
     @Unique
     private void modernchat$reopenEmoji(@Nullable String query) {
-        if (query != null || ModernChatClient.consumeOpenEmojiRequest()) modernchat$toggleEmoji(query == null ? "" : query);
+        if (query != null || ModernChatClient.consumeOpenEmojiRequest()) {
+            modernchat$toggleEmoji(query == null ? "" : query, modernchat$bar.anchorOf(BuiltInActions.EMOJI));
+        }
     }
 
     @Unique
-    private void modernchat$toggleEmoji(@Nullable String query) {
+    private void modernchat$toggleEmoji(@Nullable String query, int anchorX) {
         if (modernchat$emoji != null && query == null) {
             modernchat$closeEmoji();
             return;
         }
         if (modernchat$clip != null) modernchat$closeClip();
+        if (modernchat$bar != null) modernchat$bar.closeShade();
+        modernchat$emojiCenterX = anchorX;
         int w = dev.rtmkrptn.modernchat.chat.EmojiPopup.WIDTH;
         int x = Math.max(2, Math.min(modernchat$emojiCenterX - w / 2, this.width - 2 - w));
         int y = Math.max(2, modernchat$emojiBottom - dev.rtmkrptn.modernchat.chat.EmojiPopup.HEIGHT);
@@ -236,21 +222,29 @@ public abstract class ChatScreenMixin extends Screen {
     //#endif
         dev.rtmkrptn.modernchat.chat.ChatSelection.tick();
         // In the input bar, just left of the toolbar icons (Modern/Messenger), or at its right end.
-        int copiedRight = Design.current().ownChrome() ? this.width - 2 - Space.S - 4 * 14 - 2 : this.width - 4;
+        int copiedRight = Design.current().ownChrome() && modernchat$bar != null ? modernchat$bar.buttonsLeft() - Space.S : this.width - 4;
         dev.rtmkrptn.modernchat.chat.ChatSelection.drawCopied(graphics, copiedRight, this.height);
         if (modernchat$clip != null) {
             graphics.nextStratum();
             modernchat$clip.render(graphics, mouseX, mouseY, partialTick);
         }
-        if (modernchat$emoji == null) return;
-        graphics.nextStratum();
-        modernchat$emoji.render(graphics, mouseX, mouseY, partialTick);
+        if (modernchat$emoji != null) {
+            graphics.nextStratum();
+            modernchat$emoji.render(graphics, mouseX, mouseY, partialTick);
+        }
+        if (modernchat$bar != null) modernchat$bar.render(graphics, mouseX, mouseY);
     }
 
     /**
      * Pressing on chat text starts a possible selection (see ChatSelection); the click still goes
      * on to vanilla, so links and pictures work. Double-click selects a word.
      */
+    /** The input bar and its shade see a click before anything else in chat. */
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void modernchat$clickBar(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        if (modernchat$bar != null && modernchat$bar.mouseClicked(event.x(), event.y(), event.button())) cir.setReturnValue(true);
+    }
+
     @Inject(method = "mouseClicked", at = @At("HEAD"))
     private void modernchat$startSelection(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         // The left button is 1 here (InputConstants), not GLFW's 0.
@@ -262,12 +256,14 @@ public abstract class ChatScreenMixin extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+        if (modernchat$bar != null && modernchat$bar.mouseDragged(event.x(), event.y())) return true;
         if (dev.rtmkrptn.modernchat.chat.ChatSelection.drag(event.x(), event.y())) return true;
         return super.mouseDragged(event, dragX, dragY);
     }
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
+        if (modernchat$bar != null && modernchat$bar.mouseReleased(event.x(), event.y())) return true;
         dev.rtmkrptn.modernchat.chat.ChatSelection.release();
         return super.mouseReleased(event);
     }
@@ -295,7 +291,9 @@ public abstract class ChatScreenMixin extends Screen {
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void modernchat$scrollEmojiPicker(double x, double y, double scrollX, double scrollY, CallbackInfoReturnable<Boolean> cir) {
-        if (modernchat$emoji != null && modernchat$emoji.contains(x, y)) {
+        if (modernchat$bar != null && modernchat$bar.mouseScrolled(x, y, scrollY)) {
+            cir.setReturnValue(true);
+        } else if (modernchat$emoji != null && modernchat$emoji.contains(x, y)) {
             modernchat$emoji.mouseScrolled(scrollY);
             cir.setReturnValue(true);
         } else if (modernchat$clip != null && modernchat$clip.contains(x, y)) {
@@ -348,21 +346,6 @@ public abstract class ChatScreenMixin extends Screen {
     //#endif
         if (!Design.current().ownChrome() || input == null || !input.getValue().isEmpty()) return;
         graphics.text(this.font, dev.rtmkrptn.modernchat.Lang.t("input.placeholder"), input.getX() + 7, input.getY(), dev.rtmkrptn.modernchat.design.Chrome.PLACEHOLDER, false);
-    }
-
-    /** Adds a button whose right edge is at {@code right}; returns the next free right edge. */
-    @Unique
-    private int modernchat$button(int right, int y, String label, String tooltip, Button.OnPress onPress) {
-        return modernchat$buttonRef(right, y, label, tooltip, onPress).getX() - 2;
-    }
-
-    @Unique
-    private Button modernchat$buttonRef(int right, int y, String label, String tooltip, Button.OnPress onPress) {
-        int w = this.font.width(label) + 10;
-        return addRenderableWidget(Button.builder(Component.literal(label), onPress)
-                .bounds(right - w, y, w, TOOLBAR_HEIGHT)
-                .tooltip(Tooltip.create(Component.literal(tooltip)))
-                .build());
     }
 
     // ---- emoji suggestion popup -------------------------------------------------------------
@@ -517,6 +500,11 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void modernchat$onKey(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
         int key = event.key();
+        // Escape puts the shade (or a dragged button) away first, not the chat.
+        if (key == InputConstants.KEY_ESCAPE && modernchat$bar != null && modernchat$bar.escape()) {
+            cir.setReturnValue(true);
+            return;
+        }
         // Enter only ever sends the message: not a picker choice, not the last clicked toolbar
         // button (a focused button would otherwise take it). Vanilla then sends as usual. With
         // the :emoji suggestions open, the highlighted one goes in first, so what is sent is
@@ -542,11 +530,6 @@ public abstract class ChatScreenMixin extends Screen {
                 + " popup=" + (modernchat$emoji != null || modernchat$clip != null));
         if (copyKey && input.getHighlighted().isEmpty()
                 && modernchat$emoji == null && modernchat$clip == null && dev.rtmkrptn.modernchat.chat.ChatSelection.copy()) {
-            cir.setReturnValue(true);
-            return;
-        }
-        if (key == InputConstants.KEY_V && event.hasControlDownWithQuirk() && event.hasShiftDown()) {
-            modernchat$toggleClip();
             cir.setReturnValue(true);
             return;
         }

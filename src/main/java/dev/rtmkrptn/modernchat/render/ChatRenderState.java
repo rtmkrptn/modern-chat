@@ -34,6 +34,9 @@ public final class ChatRenderState {
     private static final List<DrawnPicture> drawn = new ArrayList<>();
 
     public static void begin(GuiGraphicsExtractor g) {
+        // A frame that ended early (chat hidden) never reached end(): its rebuild runs now, before
+        // anything is drawn.
+        finishDrawing();
         graphics = g;
         frame++;
         animatingThisFrame = 0;
@@ -68,7 +71,27 @@ public final class ChatRenderState {
     }
 
     public static void end() {
+        finishDrawing();
+    }
+
+    /** Whether the chat is drawing now: its lines must stay as they are until it has finished. */
+    public static boolean drawing() {
+        return graphics != null;
+    }
+
+    /** The chat's lines are to be rebuilt once it has finished drawing. */
+    public static void rebuildAfterDrawing() {
+        rebuildAsked = true;
+    }
+
+    private static boolean rebuildAsked;
+
+    private static void finishDrawing() {
         graphics = null;
+        if (rebuildAsked) {
+            rebuildAsked = false;
+            dev.rtmkrptn.modernchat.ModernChatClient.refreshChatLayout();
+        }
     }
 
     public static @Nullable GuiGraphicsExtractor graphics() {

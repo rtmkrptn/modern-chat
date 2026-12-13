@@ -77,6 +77,10 @@ public final class MediaRegistry {
 
     public static void requestLoad(MediaRef ref) {
         if (ref.state == MediaRef.State.LOADING || ref.state == MediaRef.State.READY) return;
+        if (ref.external != null) {
+            loadExternal(ref);
+            return;
+        }
         if (!MediaFetcher.isLoadableScheme(ref.uri)) {
             fail(ref, dev.rtmkrptn.modernchat.Lang.t("media.https_only"));
             return;
@@ -102,6 +106,44 @@ public final class MediaRegistry {
                 mc.execute(() -> fail(ref, reason));
             } catch (OutOfMemoryError e) {
                 mc.execute(() -> fail(ref, dev.rtmkrptn.modernchat.Lang.t("media.too_large_decode")));
+            }
+        });
+    }
+
+    /** Media another mod draws: it registers the texture, this lays it out like a picture. */
+    private static void loadExternal(MediaRef ref) {
+        ref.state = MediaRef.State.LOADING;
+        ref.error = null;
+        ModernChatClient.refreshChatLayout();
+        ref.external.load(ref.uri, new dev.rtmkrptn.modernchat.api.ChatMediaSources.Loading() {
+            @Override
+            public void ready(Identifier texture, int textureWidth, int textureHeight, int displayWidth, int displayHeight) {
+                if (BY_ID.get(ref.id) != ref || ref.state != MediaRef.State.LOADING) return;
+                boolean layoutChanged = ref.displayWidth != displayWidth || ref.displayHeight != displayHeight;
+                ref.texture = texture;
+                ref.scale = 1;
+                ref.frameWidth = textureWidth;
+                ref.frameHeight = textureHeight;
+                ref.frameCount = 1;
+                ref.columns = 1;
+                ref.textureWidth = textureWidth;
+                ref.textureHeight = textureHeight;
+                ref.frameEnds = new int[] {0};
+                ref.bytes = (long) textureWidth * textureHeight * 4;
+                ref.displayWidth = displayWidth;
+                ref.displayHeight = displayHeight;
+                ref.lastDrawnMs = System.currentTimeMillis();
+                ref.fromPage = false;
+                ref.page = null;
+                ref.state = MediaRef.State.READY;
+                enforceBudget(ref);
+                if (layoutChanged) ModernChatClient.refreshChatLayout();
+            }
+
+            @Override
+            public void failed(String reason) {
+                if (BY_ID.get(ref.id) != ref) return;
+                fail(ref, reason);
             }
         });
     }
@@ -216,7 +258,8 @@ public final class MediaRegistry {
 
     private static void releaseTexture(MediaRef ref) {
         if (ref.texture != null) {
-            Minecraft.getInstance().getTextureManager().release(ref.texture);
+            if (ref.external != null) ref.external.release(ref.uri); // its texture, its to free
+            else Minecraft.getInstance().getTextureManager().release(ref.texture);
             ref.texture = null;
         }
         ref.bytes = 0;
@@ -243,7 +286,7 @@ public final class MediaRegistry {
     public static void reloadAll() {
         Minecraft mc = Minecraft.getInstance();
         for (MediaRef ref : List.copyOf(BY_ID.values())) {
-            if (ref.state != MediaRef.State.READY) continue;
+            if (ref.state != MediaRef.State.READY || ref.external != null) continue;
             WORKERS.execute(() -> {
                 try {
                     MediaFetcher.Fetched fetched = MediaFetcher.fetch(ref.uri);

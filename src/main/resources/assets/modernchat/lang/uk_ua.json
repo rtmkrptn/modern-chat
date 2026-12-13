@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "після %s",
   "modernchat.settings.clear_history": "Очистити історію",
   "modernchat.settings.color_emoji": "Кольорові емодзі",
-  "modernchat.settings.color_emoji.tip": "Емодзі в чаті кольорові (Twemoji). Вимк.: чорно-білі значки шрифту гри. Для нових повідомлень.",
+  "modernchat.settings.color_emoji.tip": "Емодзі в чаті кольорові (Twemoji). Вимк.: чорно-білі значки шрифту гри.",
   "modernchat.settings.expand_codes": ":коди: → емодзі",
   "modernchat.settings.expand_codes.tip": "Замінювати :fire: та інші коди на емодзі під час надсилання.",
   "modernchat.settings.external": "Копії з інших програм",

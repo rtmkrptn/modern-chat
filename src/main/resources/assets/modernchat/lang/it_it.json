@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "dopo %s",
   "modernchat.settings.clear_history": "Cancella cronologia",
   "modernchat.settings.color_emoji": "Emoji a colori",
-  "modernchat.settings.color_emoji.tip": "Le emoji in chat sono a colori (Twemoji). Disattivato: i simboli in bianco e nero del font del gioco. Per i nuovi messaggi.",
+  "modernchat.settings.color_emoji.tip": "Le emoji in chat sono a colori (Twemoji). Disattivato: i simboli in bianco e nero del font del gioco.",
   "modernchat.settings.expand_codes": ":codici: in emoji",
   "modernchat.settings.expand_codes.tip": "Sostituisce :fire: e simili con l'emoji all'invio.",
   "modernchat.settings.external": "Copie da altre app",

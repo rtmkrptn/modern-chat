@@ -502,6 +502,14 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
                 dev.rtmkrptn.modernchat.ModernChatClient.refreshChatLayout();
             });
             check("colour emoji off: the same message goes back to plain emoji", "0|true", ctx.computeOnClient(mc -> emojiGlyphs(mc, colour)));
+            // The default font draws single emoji in colour (signs, books), so off has to move every
+            // emoji to the black-and-white font: none left in the default one.
+            check("colour emoji off: every emoji in the black-and-white font", "0 in default, 5 in mono",
+                    ctx.computeOnClient(mc -> emojiFonts(mc, colour)));
+            ctx.takeScreenshot("modernchat-emoji-black-and-white");
+            fakePlayerMessage(ctx, "Alex", "new \uD83D\uDE00 msg");
+            GuiMessage plainNew = waitForMessage(ctx, "msg");
+            check("colour emoji off: a new message too", "0 in default, 1 in mono", ctx.computeOnClient(mc -> emojiFonts(mc, plainNew)));
             ctx.runOnClient(mc -> {
                 ModernChatConfig.get().colorEmoji = true;
                 dev.rtmkrptn.modernchat.ModernChatClient.refreshChatLayout();
@@ -1133,6 +1141,9 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
                 chat.addClientSystemMessage(Component.literal("(G) JuicyCouture [LEGEND] Vextron_ ➠ правила читать надо"));
                 chat.addClientSystemMessage(Component.literal("($) (MAESTRO) Kolocok Персик » /warp med"));
                 chat.addClientSystemMessage(Component.literal("Welcome! Have fun: rules at /rules"));
+                chat.addClientSystemMessage(Component.literal("The microphone records only silence. Check System Settings → Privacy & Security"));
+                chat.addClientSystemMessage(Component.literal("Open Settings → Sound and pick the input"));
+                chat.addClientSystemMessage(Component.empty().append(Component.literal("VIP ").withColor(0xFFAA00)).append(Component.literal("Steve_ → coloured rank works").withColor(0xFFFFFF)));
             });
             ctx.waitTicks(3);
             java.util.function.Function<String, String> who = needle -> ctx.computeOnClient(mc -> {
@@ -1144,6 +1155,9 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             check("server format: clan before the rank", "Vextron_", who.apply("правила читать"));
             check("server format: a title after the name", "Kolocok", who.apply("/warp med"));
             check("server format: a plain line is not a player's", "null", who.apply("rules at /rules"));
+            check("server format: a sentence with an arrow is not a player's", "null", who.apply("Privacy & Security"));
+            check("server format: plain words before an arrow are not ranks", "null", who.apply("pick the input"));
+            check("server format: a coloured rank before the name still works", "Steve_", who.apply("coloured rank works"));
             check("anti-junk leaves only the name", "LADA_80 будет, ты чё",
                     ctx.computeOnClient(mc -> waitlessFind(mc, "будет, ты чё").content().getString()));
             ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.compat.Mc.setScreen(new ChatScreen("", false)));
@@ -1158,6 +1172,26 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
                     waitlessFind(mc, "будет, ты чё").content().getString().startsWith("(G) [KD] (EXTREME) LADA_80 #LipsiHA »"))));
             ctx.takeScreenshot("modernchat-server-format-full");
             closeScreen(ctx);
+
+            step("a mod keeps space free under the closed chat");
+            ctx.waitTicks(20);
+            int bottomBefore = ctx.computeOnClient(mc -> dev.rtmkrptn.modernchat.chat.ChatLayoutState.chatBottom());
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.api.ChatHud.reserveBelowMessages(() -> 50));
+            ctx.waitTicks(30);
+            int bottomAfter = ctx.computeOnClient(mc -> dev.rtmkrptn.modernchat.chat.ChatLayoutState.chatBottom());
+            double chatScale = ctx.computeOnClient(mc -> mc.options.chatScale().get());
+            ctx.runOnClient(mc -> dev.rtmkrptn.modernchat.api.ChatHud.reserveBelowMessages(null));
+            int wantLift = ctx.computeOnClient(mc -> dev.rtmkrptn.modernchat.api.ChatHud.reserved() == 0
+                    ? 50 + Math.round(dev.rtmkrptn.modernchat.design.Design.current().separateGap() * (float) mc.options.chatScale().get().doubleValue())
+                    : -1);
+            check("closed chat moves up by the space asked for and the style's gap", Integer.toString(wantLift),
+                    Long.toString(Math.round((bottomBefore - bottomAfter) * chatScale)));
+            check("the widget's place lines up with others' messages in this style", "true", Boolean.toString(ctx.computeOnClient(mc ->
+                    dev.rtmkrptn.modernchat.api.ChatHud.slot().x() == (4 + dev.rtmkrptn.modernchat.design.Design.current().pinnedX())
+                            * (float) mc.options.chatScale().get().doubleValue())));
+            ctx.waitTicks(30);
+            check("and comes back down", Integer.toString(bottomBefore),
+                    Integer.toString(ctx.computeOnClient(mc -> dev.rtmkrptn.modernchat.chat.ChatLayoutState.chatBottom())));
 
             step("in the player's language (Russian)");
             ctx.runOnClient(mc -> {
@@ -1375,6 +1409,22 @@ public class ModernChatClientGameTest implements FabricClientGameTest {
             }
             return n;
         });
+    }
+
+    /** Emoji code points (U+1F000 and up) in the message's lines: drawn with the default font, and with the black-and-white one. */
+    private static String emojiFonts(net.minecraft.client.Minecraft mc, GuiMessage message) {
+        int[] counts = {0, 0};
+        for (Object o : (List<?>) field(ChatComponent.class, "trimmedMessages", dev.rtmkrptn.modernchat.compat.Mc.chat())) {
+            GuiMessage.Line line = (GuiMessage.Line) o;
+            if (line.parent() != message) continue;
+            line.content().accept((index, style, cp) -> {
+                if (cp < 0x1F000 || cp >= 0xF0000) return true;
+                if (style.getFont().equals(dev.rtmkrptn.modernchat.emoji.ColorEmoji.MONO)) counts[1]++;
+                else if (style.getFont().equals(net.minecraft.network.chat.FontDescription.DEFAULT)) counts[0]++;
+                return true;
+            });
+        }
+        return counts[0] + " in default, " + counts[1] + " in mono";
     }
 
     /** The text of the chat lines laid out for this message, as the player sees it. */

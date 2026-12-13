@@ -201,6 +201,17 @@ public final class ChatLayoutState {
         return inPass;
     }
 
+    /** The chat's scale this frame (the chat scale setting). */
+    private static float scale = 1f;
+
+    public static void scale(float value) {
+        scale = value;
+    }
+
+    public static float scale() {
+        return scale;
+    }
+
     public static int chatBottom() {
         return chatBottom;
     }

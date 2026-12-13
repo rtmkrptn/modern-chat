@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "после %s",
   "modernchat.settings.clear_history": "Очистить историю",
   "modernchat.settings.color_emoji": "Цветные эмодзи",
-  "modernchat.settings.color_emoji.tip": "Эмодзи в чате цветные (Twemoji). Выкл.: чёрно-белые значки шрифта игры. Для новых сообщений.",
+  "modernchat.settings.color_emoji.tip": "Эмодзи в чате цветные (Twemoji). Выкл.: чёрно-белые значки шрифта игры.",
   "modernchat.settings.expand_codes": ":коды: → эмодзи",
   "modernchat.settings.expand_codes.tip": "Заменять :fire: и другие коды на эмодзи при отправке сообщения.",
   "modernchat.settings.external": "Копии из других программ",

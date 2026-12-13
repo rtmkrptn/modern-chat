@@ -81,6 +81,7 @@ Code is in `src/main/java/dev/rtmkrptn/modernchat`.
 | `screen` | Settings and Appearance screens |
 | `mixin` | Hooks into the game's chat, chat screen, text box and keyboard |
 | `compat` | Differences between game versions |
+| `api` | For other mods: show their own media in chat through a link scheme of theirs |
 
 Tests are in `src/gametest`. Translations are in `src/main/resources/assets/modernchat/lang`.
 

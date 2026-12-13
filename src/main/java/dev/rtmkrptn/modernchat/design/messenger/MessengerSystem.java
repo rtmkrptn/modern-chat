@@ -54,6 +54,11 @@ public final class MessengerSystem extends DesignSystem {
     // ---- layout -----------------------------------------------------------------------------
 
     @Override
+    public int pinnedX() {
+        return INCOMING_LEFT;
+    }
+
+    @Override
     public int padY() {
         return t().padY;
     }

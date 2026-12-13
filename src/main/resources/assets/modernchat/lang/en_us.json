@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "after %s",
   "modernchat.settings.clear_history": "Clear clipboard history",
   "modernchat.settings.color_emoji": "Colour emoji",
-  "modernchat.settings.color_emoji.tip": "Emoji in chat show in colour (Twemoji). Off: the game font's black-and-white symbols. Applies to new messages.",
+  "modernchat.settings.color_emoji.tip": "Emoji in chat show in colour (Twemoji). Off: the game font's black-and-white symbols.",
   "modernchat.settings.expand_codes": "Turn :codes: into emoji",
   "modernchat.settings.expand_codes.tip": "Replace :fire: and friends with the emoji when you send a message.",
   "modernchat.settings.external": "Record copies from other apps",

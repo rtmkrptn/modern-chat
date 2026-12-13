@@ -124,6 +124,19 @@ public abstract class DesignSystem {
         return messageGap(sameRun);
     }
 
+    /**
+     * Where something kept under the closed chat lines up, chat-local: the left edge of messages
+     * from other players. Another mod's widget there (a playing video message) sits in this column.
+     */
+    public int pinnedX() {
+        return 0;
+    }
+
+    /** Space between separate messages, also kept between the closed chat and a widget under it. */
+    public final int separateGap() {
+        return restyles() ? messageGap(false) : 0;
+    }
+
     /** Space between two messages' line boxes: of one card or run ({@code sameRun}), or separate. */
     protected int messageGap(boolean sameRun) {
         return 0;

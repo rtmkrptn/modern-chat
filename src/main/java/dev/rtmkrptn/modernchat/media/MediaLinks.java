@@ -97,7 +97,9 @@ public final class MediaLinks {
         }
 
         List<URI> links = new ArrayList<>();
-        for (URI uri : found) if (MediaFetcher.isLoadableScheme(uri)) links.add(uri);
+        for (URI uri : found) {
+            if (MediaFetcher.isLoadableScheme(uri) || dev.rtmkrptn.modernchat.api.ChatMediaSources.handles(uri)) links.add(uri);
+        }
         if (links.isEmpty()) return message;
 
         // Every message remembers its pictures, whatever the mode, so switching the mode later
@@ -380,6 +382,11 @@ public final class MediaLinks {
 
     /** Clicking the picture opens the link, through vanilla's usual "open this link?" screen. */
     private static Style linkStyle(MediaRef ref) {
+        if (ref.external != null) {
+            Component hover = ref.external.hover(ref.uri);
+            Style style = Style.EMPTY.withClickEvent(new ClickEvent.OpenUrl(ref.uri));
+            return hover == null ? style : style.withHoverEvent(new HoverEvent.ShowText(hover));
+        }
         return Style.EMPTY
                 .withClickEvent(new ClickEvent.OpenUrl(ref.uri))
                 .withHoverEvent(new HoverEvent.ShowText(dev.rtmkrptn.modernchat.Lang.c("media.open_link")

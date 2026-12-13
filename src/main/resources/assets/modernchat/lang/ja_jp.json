@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "%s 回まで",
   "modernchat.settings.clear_history": "履歴を消去",
   "modernchat.settings.color_emoji": "カラー絵文字",
-  "modernchat.settings.color_emoji.tip": "チャットの絵文字をカラー (Twemoji) で表示します。オフ: ゲームフォントの白黒記号。新しいメッセージに適用。",
+  "modernchat.settings.color_emoji.tip": "チャットの絵文字をカラー (Twemoji) で表示します。オフ: ゲームフォントの白黒記号。",
   "modernchat.settings.expand_codes": ":コード: を絵文字に",
   "modernchat.settings.expand_codes.tip": "送信時に :fire: などを絵文字に置き換えます。",
   "modernchat.settings.external": "他のアプリのコピーも記録",

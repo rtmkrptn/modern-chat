@@ -29,6 +29,8 @@ public final class MediaRef {
     MediaFetcher.@Nullable PageInfo page;
     /** The URL looks like a picture, so its text is hidden while it loads. */
     final boolean likelyImage;
+    /** Another mod draws this (a registered link scheme); null for pictures from the web. */
+    final dev.rtmkrptn.modernchat.api.ChatMediaSources.@Nullable Source external;
 
     // Layout; known once decoded and kept after eviction so the chat does not jump.
     int displayWidth;
@@ -55,7 +57,13 @@ public final class MediaRef {
     MediaRef(int id, URI uri, boolean likelyImage) {
         this.id = id;
         this.uri = uri;
-        this.likelyImage = likelyImage;
+        this.external = dev.rtmkrptn.modernchat.api.ChatMediaSources.get(uri);
+        this.likelyImage = likelyImage || external != null;
+    }
+
+    /** Whether another mod draws this media through a registered link scheme. */
+    public boolean external() {
+        return external != null;
     }
 
     /** Whether the link itself looks like a picture (by its address), rather than a page. */
@@ -138,8 +146,10 @@ public final class MediaRef {
      */
     public @Nullable Frame currentFrame(int maxAnimating) {
         if (state != State.READY || texture == null) return null;
+        if (external != null && external.shownElsewhere(uri)) return null;
         long now = System.currentTimeMillis();
         lastDrawnMs = now;
+        if (external != null) external.onDrawn(uri);
         int index = 0;
         if (frameCount > 1) {
             long frame = ChatRenderState.frame();

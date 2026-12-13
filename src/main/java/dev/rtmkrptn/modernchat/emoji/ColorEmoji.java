@@ -34,6 +34,12 @@ import java.util.Set;
  */
 public final class ColorEmoji {
     public static final FontDescription FONT = new FontDescription.Resource(Identifier.fromNamespaceAndPath("modernchat", "emoji"));
+    /**
+     * The game's own font without Modern Chat's colour emoji: the font's black-and-white symbols.
+     * The default font draws single emoji in colour (for signs and books), so with colour emoji
+     * off, chat draws its emoji in this one instead.
+     */
+    public static final FontDescription MONO = new FontDescription.Resource(Identifier.fromNamespaceAndPath("modernchat", "mono"));
     private static final int PUA = 0xF0000;
 
     /** One emoji. {@code visible}: shown in the picker (skin-tone variants and parts are not). */
@@ -119,9 +125,14 @@ public final class ColorEmoji {
         INPUTS.add(box);
     }
 
-    /** Whether {@code box} shows emoji sequences as one glyph now, holding {@code value}. */
+    /** Whether {@code box} draws its emoji itself now (in colour or black and white), holding {@code value}. */
     public static boolean inputActive(Object box, String value) {
-        return enabled() && INPUTS.contains(box) && !value.startsWith("/");
+        return !entries.isEmpty() && INPUTS.contains(box) && !value.startsWith("/");
+    }
+
+    /** How an emoji is drawn now: its colour glyph, or its own text in the black-and-white font. */
+    private static Component glyphOf(Entry e) {
+        return enabled() ? e.component() : Component.literal(e.text()).withStyle(Style.EMPTY.withFont(MONO));
     }
 
     /** End of the emoji sequence (two or more code points) starting at {@code at}, or -1. */
@@ -162,7 +173,7 @@ public final class ColorEmoji {
 
     /** Width of one unit as the box draws it. */
     private static int unitWidth(String text, int from, int to, Font font) {
-        if (sequenceEnd(text, from) == to) return font.width(match(text, from).component());
+        if (sequenceEnd(text, from) == to) return font.width(glyphOf(match(text, from)));
         return font.width(text.substring(from, to));
     }
 
@@ -197,29 +208,39 @@ public final class ColorEmoji {
     }
 
     /**
-     * Formats text in a chat box: each emoji made of several code points (people with hair or
-     * skin tone, families, flags) is drawn as its one colour glyph. Single emoji need nothing:
-     * the game's own font draws them in colour already. Returns null when there is nothing to change.
+     * Formats text in a chat box. In colour, each emoji made of several code points (people with
+     * hair or skin tone, families, flags) is drawn as its one colour glyph; single emoji need
+     * nothing, the game's font draws them in colour already. In black and white, every emoji is
+     * drawn in {@link #MONO}. Returns null when there is nothing to change.
      */
     public static net.minecraft.util.@Nullable FormattedCharSequence formatInput(String text, Font font) {
-        if (!enabled() || text.isEmpty()) return null;
+        if (entries.isEmpty() || text.isEmpty()) return null;
+        boolean colour = enabled();
         List<net.minecraft.util.FormattedCharSequence> parts = null;
         int plainFrom = 0;
         for (int i = 0; i < text.length(); ) {
-            int end = sequenceEnd(text, i);
+            // In colour only sequences need it; black and white, every emoji moves off the default font.
+            int end = colour ? sequenceEnd(text, i) : emojiEnd(text, i);
             if (end < 0) {
                 i += Character.charCount(text.codePointAt(i));
                 continue;
             }
             if (parts == null) parts = new ArrayList<>();
             if (i > plainFrom) parts.add(net.minecraft.util.FormattedCharSequence.forward(text.substring(plainFrom, i), Style.EMPTY));
-            parts.add(match(text, i).component().getVisualOrderText());
+            parts.add(glyphOf(match(text, i)).getVisualOrderText());
             i = end;
             plainFrom = i;
         }
         if (parts == null) return null;
         if (plainFrom < text.length()) parts.add(net.minecraft.util.FormattedCharSequence.forward(text.substring(plainFrom), Style.EMPTY));
         return net.minecraft.util.FormattedCharSequence.composite(parts);
+    }
+
+    /** End of the emoji (one code point or more) starting at {@code at}, or -1. */
+    private static int emojiEnd(String text, int at) {
+        if (!starts.contains(text.codePointAt(at))) return -1;
+        Entry e = match(text, at);
+        return e != null ? at + e.text().length() : -1;
     }
 
     /** The longest emoji starting at {@code at}, or null. */
@@ -233,11 +254,13 @@ public final class ColorEmoji {
     }
 
     /**
-     * {@code message} with its emoji drawn in colour. Keeps the message's top-level parts (Modern Chat's
-     * name / space / text layout relies on them); returns the same object when there is nothing to do.
+     * {@code message} with its emoji drawn as the setting says: in colour, or in the game font's black
+     * and white. Keeps the message's top-level parts (Modern Chat's name / space / text layout relies
+     * on them); returns the same object when there is nothing to do. Runs at layout, so changing the
+     * setting and laying chat out again changes old messages too.
      */
     public static Component apply(Component message) {
-        if (!enabled() || !contains(message.getString())) return message;
+        if (entries.isEmpty() || !contains(message.getString())) return message;
         if (message.getContents() == PlainTextContents.EMPTY && !message.getSiblings().isEmpty()) {
             MutableComponent out = Component.empty().withStyle(message.getStyle());
             for (Component part : message.getSiblings()) out.append(applyFlat(part));
@@ -246,7 +269,7 @@ public final class ColorEmoji {
         return applyFlat(message);
     }
 
-    /** Colour emoji for any plain string, styled with {@code style}. */
+    /** Any plain string, styled with {@code style}, its emoji drawn as the setting says. */
     public static MutableComponent text(String text, Style style) {
         MutableComponent out = Component.empty();
         appendWithEmoji(out, text, style);
@@ -273,7 +296,8 @@ public final class ColorEmoji {
                 continue;
             }
             if (i > plainFrom) out.append(Component.literal(text.substring(plainFrom, i)).withStyle(style));
-            out.append(Component.literal(e.glyph()).withStyle(emojiStyle(style)));
+            if (enabled()) out.append(Component.literal(e.glyph()).withStyle(emojiStyle(style)));
+            else out.append(Component.literal(e.text()).withStyle(style.withFont(MONO)));
             i += e.text().length();
             plainFrom = i;
         }

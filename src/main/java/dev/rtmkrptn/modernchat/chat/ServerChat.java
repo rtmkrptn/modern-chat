@@ -124,11 +124,39 @@ public final class ServerChat {
                 if (clickNames(piece.style, word)) return new Parsed(word, madeUp(word), false, w[0], w[1], bodyStart);
             }
         }
-        // 3. After an arrow-like separator, the last name-like word.
-        if (!strong) return null;
+        // 3. After an arrow-like separator, the last name-like word: only when what stands before
+        // it looks like ranks and tags, not like a sentence ("Check System Settings → Sound").
+        if (!strong || !looksLikeSenderPart(prefix, masked, words, pieces)) return null;
         int[] w = words.getLast();
         String word = prefix.substring(w[0], w[1]);
         return new Parsed(word, madeUp(word), false, w[0], w[1], bodyStart);
+    }
+
+    /**
+     * Whether the text before a separator reads as "ranks, tags, name" rather than as words of a
+     * sentence: no sentence punctuation, few loose words, and something that marks the extras
+     * (brackets, symbols, a #tag or a change of colour). A lone word passes.
+     */
+    private static boolean looksLikeSenderPart(String prefix, String masked, List<int[]> words, List<Piece> pieces) {
+        if (masked.isBlank()) return false;
+        if (words.size() == 1 && masked.strip().equals(masked.substring(words.getFirst()[0], words.getFirst()[1]))) return true;
+        if (words.size() > 3) return false;
+        for (int i = 0; i + 1 < masked.length(); i++) {
+            if (".,!?;".indexOf(masked.charAt(i)) >= 0 && masked.charAt(i + 1) == ' ') return false;
+        }
+        if (!masked.equals(prefix)) return true; // brackets
+        for (int i = 0; i < prefix.length(); i++) {
+            char c = prefix.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_' && !Character.isWhitespace(c)) return true; // ✦, |, #, $
+        }
+        Style first = null;
+        for (Piece piece : pieces) {
+            if (piece.start() >= prefix.length()) break;
+            if (piece.text().isBlank()) continue;
+            if (first == null) first = piece.style();
+            else if (!java.util.Objects.equals(first.getColor(), piece.style().getColor())) return true; // coloured rank
+        }
+        return false;
     }
 
     /** {@code <Name> text}: a name in angle brackets needs no confirming. */

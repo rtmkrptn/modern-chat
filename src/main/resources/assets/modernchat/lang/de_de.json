@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "nach %s",
   "modernchat.settings.clear_history": "Verlauf löschen",
   "modernchat.settings.color_emoji": "Farbige Emoji",
-  "modernchat.settings.color_emoji.tip": "Emoji im Chat erscheinen farbig (Twemoji). Aus: die schwarz-weißen Zeichen der Spielschrift. Gilt für neue Nachrichten.",
+  "modernchat.settings.color_emoji.tip": "Emoji im Chat erscheinen farbig (Twemoji). Aus: die schwarz-weißen Zeichen der Spielschrift.",
   "modernchat.settings.expand_codes": ":Codes: zu Emoji",
   "modernchat.settings.expand_codes.tip": "Ersetzt :fire: und Co. beim Senden durch das Emoji.",
   "modernchat.settings.external": "Kopien aus anderen Apps",

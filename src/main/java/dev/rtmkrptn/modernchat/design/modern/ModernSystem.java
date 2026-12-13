@@ -60,6 +60,11 @@ public final class ModernSystem extends DesignSystem {
     // ---- layout -----------------------------------------------------------------------------
 
     @Override
+    public int pinnedX() {
+        return EDGE;
+    }
+
+    @Override
     public int padY() {
         return t().padY;
     }

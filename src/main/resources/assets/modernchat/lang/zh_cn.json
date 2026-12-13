@@ -74,7 +74,7 @@
   "modernchat.settings.antispam.value": "%s 次后",
   "modernchat.settings.clear_history": "清除剪贴板历史",
   "modernchat.settings.color_emoji": "彩色表情",
-  "modernchat.settings.color_emoji.tip": "聊天中的表情显示为彩色（Twemoji）。关闭：使用游戏字体的黑白符号。对新消息生效。",
+  "modernchat.settings.color_emoji.tip": "聊天中的表情显示为彩色（Twemoji）。关闭：使用游戏字体的黑白符号。",
   "modernchat.settings.expand_codes": ":代码: 转表情",
   "modernchat.settings.expand_codes.tip": "发送时把 :fire: 等代码替换为表情。",
   "modernchat.settings.external": "记录其他应用的复制",

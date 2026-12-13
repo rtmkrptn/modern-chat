@@ -130,7 +130,7 @@ public final class LinkCard {
 
     /** Up to {@code max} lines of {@code text}; a cut-off last line ends in an ellipsis. */
     private static List<FormattedCharSequence> wrap(Font font, String text, Style style, int width, int max) {
-        Component c = ColorEmoji.enabled() ? ColorEmoji.text(text, style) : Component.literal(text).withStyle(style);
+        Component c = ColorEmoji.text(text, style);
         int ell = font.width(Component.literal("…").withStyle(style));
         List<FormattedCharSequence> lines = font.split(c, Math.max(10, width - ell));
         if (lines.size() <= max) return lines;

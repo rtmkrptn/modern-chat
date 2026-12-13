@@ -76,7 +76,7 @@ public abstract class ChatComponentMixin {
     @Unique
     private float modernchat$openShift() {
         dev.rtmkrptn.modernchat.design.MotionSpec motion = Design.current().motion();
-        float target = isChatFocused() ? motion.openShift() : 0;
+        float target = isChatFocused() ? motion.openShift() : -dev.rtmkrptn.modernchat.api.ChatHud.reserved();
         long now = System.nanoTime();
         float dt = dev.rtmkrptn.modernchat.design.Motion.since(modernchat$shiftNanos, now);
         modernchat$shiftNanos = now;
@@ -100,6 +100,7 @@ public abstract class ChatComponentMixin {
                 isChatFocused(), lineHeight, closedHeight / lineHeight);
         // Same chat bottom vanilla works out for this pass.
         int bottom = net.minecraft.util.Mth.floor((height - 40) / (float) getScale());
+        ChatLayoutState.scale((float) getScale());
         ChatLayoutState.begin(access, modernchat$lines(), chatScrollbarPos, getLinesPerPage(), lineHeight, bottom);
         if (byMessage) {
             ChatView.layout(trimmedMessages, ticks, isChatFocused(), lineHeight, bottom, closedHeight,

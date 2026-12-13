@@ -400,8 +400,7 @@ public abstract class ChatScreenMixin extends Screen {
     @Unique
     private static Component modernchat$row(String name) {
         String text = EmojiRegistry.get(name) + "  :" + name + ":";
-        return dev.rtmkrptn.modernchat.emoji.ColorEmoji.enabled()
-                ? dev.rtmkrptn.modernchat.emoji.ColorEmoji.text(text, Style.EMPTY) : Component.literal(text);
+        return dev.rtmkrptn.modernchat.emoji.ColorEmoji.text(text, Style.EMPTY);
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
@@ -584,6 +583,15 @@ public abstract class ChatScreenMixin extends Screen {
     @Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
     private void modernchat$onMediaClick(Style style, boolean insert, CallbackInfoReturnable<Boolean> cir) {
         if (style == null) return;
+        // Another mod's media (a registered link scheme): its click, never a browser.
+        if (style.getClickEvent() instanceof net.minecraft.network.chat.ClickEvent.OpenUrl(java.net.URI uri)) {
+            var source = dev.rtmkrptn.modernchat.api.ChatMediaSources.get(uri);
+            if (source != null) {
+                source.onClick(uri);
+                cir.setReturnValue(true);
+                return;
+            }
+        }
         MediaRef ref = MediaLinks.refFromClick(style.getClickEvent());
         if (ref == null) return;
         MediaRegistry.onClicked(ref);
